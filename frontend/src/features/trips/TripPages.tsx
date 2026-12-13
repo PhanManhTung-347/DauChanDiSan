@@ -457,8 +457,9 @@ export function AssistantPage() {
           <label>Kết thúc<input type="date" name="end" defaultValue={suggestedEnd(m.deXuatHanhTrinhJson)} required /></label><button className="button outline" disabled={action.busy}>Lưu đề xuất</button></form>}
       </article>)}
       <form className="form-stack" onSubmit={e => {e.preventDefault(); const form = e.currentTarget; const f = new FormData(form)
-        void action.run(async () => { await api(`/ai/hoi-thoai/${chat}/tin-nhan`, 'POST', { cauHoi: f.get('question'), soNgay: Number(f.get('days')) }); form.reset(); log.reload() }, '')}}>
+        void action.run(async () => { await api(`/ai/hoi-thoai/${chat}/tin-nhan`, 'POST', { cauHoi: f.get('question'), soNgay: Number(f.get('days')), ngayKhoiHanh: f.get('departure')||null }); form.reset(); log.reload() }, '')}}>
         <label>Câu hỏi<textarea name="question" rows={3} required maxLength={2500} placeholder="Gợi ý cho tôi một ngày khám phá Hội An" /></label>
+        <label>Ngày khởi hành<input type="date" name="departure" defaultValue={today()}/></label>
         <label>Số ngày<input type="number" name="days" min={1} max={14} defaultValue={1} required /></label>
         <button className="button primary" disabled={action.busy || !status.data?.daCauHinh}>Gửi câu hỏi</button>
       </form></> : <Empty title="Chọn hoặc tạo một hội thoại." />}</section></div></>

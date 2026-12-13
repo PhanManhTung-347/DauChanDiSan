@@ -8,7 +8,7 @@ question = " ".join(sys.argv[1:]).strip()
 if not question:
     raise SystemExit("Hãy nhập một câu hỏi.")
 
-model_path = Path(__file__).resolve().parent / "intent_tree.joblib"
+model_path = Path(__file__).resolve().parent / "intent_classifier.joblib"
 model = joblib.load(model_path)
 intent = str(model.predict([question])[0])
 

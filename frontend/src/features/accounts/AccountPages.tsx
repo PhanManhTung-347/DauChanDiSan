@@ -31,7 +31,7 @@ export function AdminPage() {
       <LoadState {...list} retry={list.reload} /><Feedback error={action.error} message={action.message} />
       {list.data && <div className="table-wrap"><table><thead><tr><th>Tài khoản</th><th>Trạng thái</th><th>Kiểm duyệt</th><th>Đối tác</th><th>Quản lý</th></tr></thead>
         <tbody>{list.data.muc.map(row => { const locked = row.vaiTro.includes('QUAN_TRI') || row.nguoiDungId === profile?.nguoiDungId
-          return <tr key={row.nguoiDungId}><td><strong>{row.hoTen}</strong><small>{row.email}</small></td>
+          return <tr key={row.nguoiDungId}><td><strong>{row.hoTen}</strong><small>#{row.nguoiDungId} · {row.email}</small></td>
             <td><Status value={row.hoatDong ? 'Đang hoạt động' : 'Đã khóa'} /></td>
             <td><label className="check"><input aria-label={`Quyền kiểm duyệt của ${row.hoTen}`} type="checkbox" checked={row.vaiTro.includes('KIEM_DUYET_VAN_HOA')} disabled={locked || action.busy}
               onChange={e => void toggle(row, { kiemDuyetVanHoa: e.target.checked })} /> Cán bộ văn hóa</label></td>

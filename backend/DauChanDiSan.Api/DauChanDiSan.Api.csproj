@@ -37,4 +37,7 @@
     <Folder Include="Shared\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="HuanLuyen/**/*.py;HuanLuyen/*.joblib;HuanLuyen/requirements.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

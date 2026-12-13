@@ -8,7 +8,7 @@ using DauChanDiSan.Api.Validation;
 
 namespace DauChanDiSan.Api.Features.Trips;
 
-public sealed class TripAssistantService(
+public sealed partial class TripAssistantService(
     ConversationRepository conversations, LocalIntentService localIntent,
     SqlProcedures sql, IWebHostEnvironment environment)
 {
@@ -28,14 +28,12 @@ public sealed class TripAssistantService(
         var asksLodging = Regex.IsMatch(words, @"\b(khach san|homestay|cho o|luu tru)\b");
         var asksServices = asksFood || asksLodging;
         var region = Region(words);
-        if (region is null && input.TinhThanhId is null && input.DiSanId is null && intent == "SUA_HANH_TRINH")
-            region = history.Where(x => x.Vai == "USER").Select(x => Region(" " + Normalize(x.NoiDung) + " "))
-                .FirstOrDefault(x => x is not null);
-
         var points = new List<TripPoint>();
         var sources = new List<AssistantReference>();
         string answer;
-        if (region is null && input.TinhThanhId is null && input.DiSanId is null)
+        if (Regex.IsMatch(words, @"\b(doi|thay|bo|xoa|sua|chinh)\b") && (intent=="SUA_HANH_TRINH" || words.Contains(" ngay ") || words.Contains(" lich ")))
+            answer = await ReviseAsync(userId, id, words, points, sources, ct);
+        else if (region is null && input.TinhThanhId is null && input.DiSanId is null)
         {
             answer = "Bạn muốn đi Huế, Hội An, Đà Nẵng hay khu vực nào? Hãy cho mình biết số ngày, số người và ngân sách nếu có.";
         }
@@ -62,7 +60,7 @@ public sealed class TripAssistantService(
                     : new List<Service>();
                 var title = region?.Title ?? places.FirstOrDefault()?.ProvinceName ?? "khu vực đã chọn";
                 if (isPlan)
-                    answer = await BuildPlanAsync(title, input.SoNgay, people, budget, places, services, points, sources, ct);
+                    answer = await BuildPlanAsync(title, input.NgayKhoiHanh, input.SoNgay, people, budget, places, services, points, sources, ct);
                 else
                 {
                     var matches = services.Where(x => x.Type == "QUAN_AN" ? asksFood : asksLodging).Take(10).ToList();
@@ -84,7 +82,7 @@ public sealed class TripAssistantService(
 
         var refs = sources.DistinctBy(x => (x.Loai, x.Id)).ToList();
         var result = new GeminiResult(new GeminiReply(answer,
-            refs.Select(x => new GeminiCitation(x.Loai, x.Id)).ToList(), points), "intent_tree+sql", null, null);
+            refs.Select(x => new GeminiCitation(x.Loai, x.Id)).ToList(), points), "intent_ml_v2+sql", null, null);
         var savedId = await conversations.SaveTurnAsync(userId, id, history.FirstOrDefault()?.TinNhanAiId,
             question, result, ct, nhaCungCap: "LOCAL");
         return new AssistantResponse(savedId, answer, refs, points);
@@ -94,7 +92,7 @@ public sealed class TripAssistantService(
     {
         var rows = await sql.QueryAsync("""
             SELECT TOP (14) d.DiSanId,d.TinhThanhId,d.TinhThanh,d.Slug,d.Ten,
-                   LEFT(d.TomTat,220) AS TomTat,d.GiaVeThamKhao
+                   LEFT(d.TomTat,220) AS TomTat,d.GiaVeThamKhao,d.ViDo,d.KinhDo,d.ThoiLuongPhut
             FROM dbo.vw_DiSanCongKhai d
             JOIN dbo.TinhThanh t ON t.TinhThanhId=d.TinhThanhId
             WHERE (@Id IS NULL OR d.DiSanId=@Id) AND (@Province IS NULL OR d.TinhThanhId=@Province)
@@ -105,7 +103,7 @@ public sealed class TripAssistantService(
             """, ct, ("Id", heritage), ("Province", province), ("Code", region?.Province),
             ("Slug", region?.Slug), ("HoiAn", region?.HoiAn == true));
         return rows.Select(x => new Place((int)x["DiSanId"]!, (int)x["TinhThanhId"]!, (string)x["TinhThanh"]!,
-            (string)x["Slug"]!, (string)x["Ten"]!, (string?)x["TomTat"], (decimal?)x["GiaVeThamKhao"])).ToList();
+            (string)x["Slug"]!, (string)x["Ten"]!, (string?)x["TomTat"], (decimal?)x["GiaVeThamKhao"], (decimal)x["ViDo"]!, (decimal)x["KinhDo"]!, (short?)x["ThoiLuongPhut"])).ToList();
     }
 
     private async Task<List<Service>> LoadServicesAsync(int province, string? area, CancellationToken ct)
@@ -116,7 +114,7 @@ public sealed class TripAssistantService(
             (decimal?)x["GiaVnd"], (short?)x["SucChuaPhong"], (bool)x["LaDuLieuDemo"]!)).ToList();
     }
 
-    private async Task<string> BuildPlanAsync(string area, int days, int people, decimal? budget,
+    private async Task<string> BuildPlanAsync(string area, DateOnly? departure, int days, int people, decimal? budget,
         IReadOnlyList<Place> places, IReadOnlyList<Service> services, List<TripPoint> points,
         List<AssistantReference> sources, CancellationToken ct)
     {
@@ -132,6 +130,9 @@ public sealed class TripAssistantService(
         var answer = new StringBuilder()
             .AppendLine($"{area} · {days} ngày · {people} người")
             .AppendLine("Giờ dưới đây là khung giờ gợi ý. Hãy xác nhận giờ mở cửa và tình trạng còn chỗ.");
+        var remaining = places.ToList();
+        Place? last = null;
+        if(departure.HasValue && departure.Value.Year > 9998) throw ApiFault.Invalid("Ngày khởi hành không hợp lệ.");
         for (var day = 1; day <= days; day++)
         {
             answer.AppendLine($"\nNgày {day}");
@@ -153,15 +154,24 @@ public sealed class TripAssistantService(
             }
 
             Meal(7, "Ăn sáng");
-            var place = places.ElementAtOrDefault(day - 1);
+            var date = departure?.AddDays(day-1);
+            var candidates = last is null ? remaining.ToList() : remaining.OrderBy(p => Distance(last,p)).ToList();
+            Place? place=null;
+            var startMinute=510;
+            foreach(var candidate in candidates)
+            {
+                var minute=date.HasValue ? await MorningStartAsync(candidate,date.Value,ct) : 510;
+                if(minute is null)continue;
+                place=candidate;startMinute=minute.Value;remaining.Remove(candidate);last=candidate;break;
+            }
             if (place is not null)
             {
-                Add(8, 30, place.Name, "Tham quan di sản", place.Id, null, null, place.Price, people, "NGUOI_LUOT");
+                Add(startMinute/60, startMinute%60, place.Name, "Tham quan di sản", place.Id, null, null, place.Price, people, "NGUOI_LUOT");
                 sources.Add(PlaceReference(place));
             }
             else
             {
-                answer.AppendLine("08:30 · Còn trống. Chưa có thêm di sản phù hợp trong dữ liệu.");
+                answer.AppendLine("08:30 · Còn trống. Chưa có di sản phù hợp với khung giờ buổi sáng.");
             }
             Meal(12, "Ăn trưa");
 
@@ -182,7 +192,7 @@ public sealed class TripAssistantService(
                     var nightsLeft = Math.Max(0, days - day);
                     var remainingCost = (restaurant?.Price ?? 0) * people * mealsLeft
                         + (hotel is null ? 0 : (hotel.Price ?? 0) * Rooms(hotel) * nightsLeft)
-                        + places.Skip(day).Take(days - day).Sum(p => (p.Price ?? 0) * people);
+                        + remaining.Take(days - day).Sum(p => (p.Price ?? 0) * people);
                     // Không đưa hoạt động chưa rõ giá vào lịch có ngân sách.
                     if (budget is null || (price is decimal amount && known + amount * people + remainingCost <= budget.Value))
                     {
@@ -213,6 +223,30 @@ public sealed class TripAssistantService(
         if (!TripPlanValidation.IsValid(points, days))
             throw ApiFault.Invalid("Dữ liệu điểm đến chưa phù hợp để tạo lịch.");
         return answer.ToString().TrimEnd();
+    }
+
+    private async Task<int?> MorningStartAsync(Place place,DateOnly date,CancellationToken ct)
+    {
+        var hours=await sql.QueryAsync("""
+            SELECT ThuTrongTuan,DATEDIFF(MINUTE,CAST('00:00' AS time),GioMo) AS Mo,
+                   DATEDIFF(MINUTE,CAST('00:00' AS time),GioDong) AS Dong
+            FROM dbo.GioThamQuan WHERE DiSanId=@Id ORDER BY GioMo;
+            """,ct,("Id",place.Id));
+        var weekday=((int)date.DayOfWeek+6)%7+1;
+        var duration=place.Duration??60;
+        if(hours.Count==0)return 510+duration<=720?510:null;
+        foreach(var slot in hours.Where(h=>(byte)h["ThuTrongTuan"]! == weekday))
+        {
+            var start=Math.Max(510,(int)slot["Mo"]!);
+            if(start+duration<=Math.Min(720,(int)slot["Dong"]!))return start;
+        }
+        return null;
+    }
+
+    private static double Distance(Place a,Place b)
+    {
+        var meanLatitude=(double)(a.Lat+b.Lat)*Math.PI/360;
+        return Math.Pow((double)(a.Lat-b.Lat),2)+Math.Pow((double)(a.Lon-b.Lon)*Math.Cos(meanLatitude),2);
     }
 
     private static AssistantReference PlaceReference(Place row) =>
@@ -272,7 +306,7 @@ public sealed class TripAssistantService(
     private static string Money(decimal amount) => amount.ToString("N0", Vi) + " đ";
     private sealed record Area(string Title, string? Province = null, string? Slug = null,
         string? ServiceArea = null, bool HoiAn = false);
-    private sealed record Place(int Id, int ProvinceId, string ProvinceName, string Slug, string Name, string? Summary, decimal? Price);
+    private sealed record Place(int Id, int ProvinceId, string ProvinceName, string Slug, string Name, string? Summary, decimal? Price, decimal Lat, decimal Lon, short? Duration);
     private sealed record Service(int Id, string Name, string Type, decimal? Price, short? Capacity, bool Demo)
     {
         public string DisplayName => Demo ? "[DEMO] " + Name : Name;

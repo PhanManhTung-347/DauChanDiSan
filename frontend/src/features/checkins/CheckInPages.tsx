@@ -63,7 +63,7 @@ export function JournalsPage() {
   const trip = chosenTrip ?? requestedTrip ?? (trips.data?.muc[0] ? String(trips.data.muc[0].hanhTrinhId) : '')
   const journals = useResource<Journal[]>(trip ? '/so-tay/hanh-trinh/' + trip : null)
   const [selected, setSelected] = useState<Journal>()
-  const info = useResource<{ journal: Journal }>(selected ? '/so-tay/' + selected.nhatKyId : null)
+  const info = useResource<{ journal: Journal; media:(Gallery & {thuTu:number})[] }>(selected ? '/so-tay/' + selected.nhatKyId : null)
   const action = useAction()
   return <><PageTitle eyebrow="KỶ NIỆM CHUYẾN ĐI" title="Sổ tay hành trình" text="Một nơi để giữ lại những điều bạn đã thấy." />
     <LoadState {...trips} retry={trips.reload} />
@@ -93,6 +93,19 @@ export function JournalsPage() {
         <button className="button primary" disabled={action.busy}>Lưu ghi chép</button>
         {selected && <button type="button" className="button outline" onClick={() => setSelected(undefined)}>Tạo ghi chép mới</button>}
       </form>}
+      {selected && info.data && <section className="surface block"><h3>Album ghi chép</h3>
+        <MediaGallery title={selected.tieuDe} items={info.data.media}/>
+        {info.data.media.map(m=><p key={m.mediaId}>{m.chuThich || 'Tệp '+m.thuTu} <button disabled={action.busy} onClick={()=>{if(confirm('Gỡ tệp khỏi album?'))void action.run(async()=>{
+          await api('/so-tay/'+selected.nhatKyId+'/media/'+m.mediaId,'DELETE');info.reload()
+        })}}>Gỡ</button></p>)}
+        <form className="form-stack" onSubmit={e=>{e.preventDefault();const form=e.currentTarget,f=new FormData(form),file=f.get('file')
+          if(!(file instanceof File)||!file.size)return
+          void action.run(async()=>{const path=await upload(file);await api('/so-tay/'+selected.nhatKyId+'/media','POST',{
+            anhPath:path.endsWith('.mp4')?null:path,videoPath:path.endsWith('.mp4')?path:null,chuThich:f.get('caption'),
+            thuTu:Math.max(0,...(info.data?.media??[]).map(m=>m.thuTu))+1
+          });form.reset();info.reload()})
+        }}><label>Ảnh hoặc video<input type="file" name="file" required accept="image/jpeg,image/png,image/webp,video/mp4"/></label>
+          <label>Chú thích<input name="caption" maxLength={250}/></label><button disabled={action.busy}>Thêm vào album</button></form></section>}
       <LoadState {...info} retry={info.reload} /><Feedback error={action.error} message={action.message} /></section>
       <section className="surface"><h2>Ghi chép của tôi</h2><LoadState {...journals} retry={journals.reload} />
         {journals.data?.map(j => <article className="record" key={j.nhatKyId}><small>{vnDate(j.ngayGhi)} · {j.congKhai ? 'Công khai' : 'Riêng tư'}</small><h3>{j.tieuDe}</h3>
@@ -101,6 +114,7 @@ export function JournalsPage() {
             await api(`/so-tay/${j.nhatKyId}/chia-se`, 'PUT', { congKhai: !j.congKhai })
             journals.reload()
           }, j.congKhai ? 'Đã chuyển sang riêng tư.' : 'Đã công khai ghi chép.')}><Share2 size={15} /> {j.congKhai ? 'Chuyển riêng tư' : 'Công khai'}</button>
+          {j.congKhai && j.maChiaSe && <button onClick={()=>void action.run(()=>navigator.clipboard.writeText(location.origin+'/so-tay/chia-se/'+j.maChiaSe),'Đã sao chép liên kết.')}>Sao chép liên kết</button>}
           {j.congKhai && j.maChiaSe && <Link className="button outline" to={'/so-tay/chia-se/' + j.maChiaSe}>Mở trang chia sẻ</Link>}
           <button className="button quiet" disabled={action.busy} onClick={() => {
             if (confirm('Xóa ghi chép này?')) void action.run(async () => { await api('/so-tay/' + j.nhatKyId, 'DELETE'); if (selected?.nhatKyId === j.nhatKyId) setSelected(undefined); journals.reload() })

@@ -1,3 +1,4 @@
+import { HeritageStudio } from './HeritageStudio'
 import { useState } from 'react'
 import { api, qs, upload } from '../../shared/api'
 import { useAction, useResource } from '../../shared/hooks'
@@ -11,14 +12,16 @@ type Review = { nguoiDungId: number; soSao: number; noiDung?: string; congKhai: 
 export function CultureCatalog() {
   const [page,setPage]=useState(1), [selected,setSelected]=useState<number>()
   const list=useResource<Page<Entry>>('/quan-tri/di-san'+qs({trang:page}))
+  const [revision,bump]=useState(0)
+  const refresh=()=>{list.reload();bump(v=>v+1)}
   const place=list.data?.muc.find(x=>x.diSanId===selected)
   return <><PageTitle eyebrow="BAN VĂN HÓA" title="Biên tập di sản" text="Chỉnh hồ sơ, bổ sung ảnh và xử lý đánh giá." />
-    <div className="culture-layout"><section className="surface"><h2>Hồ sơ di sản</h2><LoadState {...list} retry={list.reload} />
+    <div className="culture-layout"><section className="surface"><h2>Hồ sơ di sản</h2><button onClick={()=>setSelected(0)}>Tạo di sản</button><LoadState {...list} retry={list.reload} />
       {list.data?.muc.map(x=><button key={x.diSanId} className={selected===x.diSanId?'queue-row selected':'queue-row'} onClick={()=>setSelected(x.diSanId)}>
         <span>{x.ten}</span><Status value={x.trangThai} /></button>)}
       {!!list.data && list.data.tong>30 && <div className="pager"><button className="button quiet" disabled={page===1} onClick={()=>{setPage(page-1);setSelected(undefined)}}>Trước</button>
         <span>Trang {page}</span><button className="button quiet" disabled={page*30>=list.data.tong} onClick={()=>{setPage(page+1);setSelected(undefined)}}>Sau</button></div>}
-    </section><div className="article-stack">{place ? <Editor key={place.diSanId} place={place} reload={list.reload} /> : <Empty title="Chọn di sản để biên tập." />}</div></div>
+    </section><div className="article-stack">{selected!==undefined && <HeritageStudio key={selected+'-'+revision} id={selected||undefined} onSaved={()=>{refresh();if(!selected)setSelected(undefined)}}/>}{place ? <Editor key={place.diSanId} place={place} reload={refresh} /> : selected===0 ? null : <Empty title="Chọn di sản để biên tập." />}</div></div>
   </>
 }
 function Editor({place,reload}:{place:Entry;reload:()=>void}) {

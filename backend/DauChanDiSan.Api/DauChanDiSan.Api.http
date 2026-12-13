@@ -1,5 +1,5 @@
 @base = http://localhost:5080
-@devKey = Dauchandisan@2026by5conditvang@@@123456
+@devKey = THAY_BANG_KHOA_LOCAL_CUA_BAN
 @member = demo-khoi
 @admin = demo-admin
 @diSanId = 1

@@ -66,7 +66,7 @@ firebase-adminsdk*.json
 # Environment files
 .env.*
 !.env.example
-!.env
+.env
 
 # ===================================================================
 # OS generated files
@@ -76,3 +76,6 @@ ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 .DS_Store
+
+.venv/
+App_Data/uploads/
