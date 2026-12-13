@@ -30,6 +30,8 @@ import {
 } from 'react-router-dom'
 
 import { AdminPage, MissionsPage } from './features/accounts/AccountPages'
+import { Dashboard, PartnerAdmin, DirectoryAdmin } from './features/accounts/Operations'
+import { MissionStudio } from './features/accounts/MissionStudio'
 import { AdminContent } from './features/accounts/AdminContent'
 import { LoginPage } from './features/accounts/LoginPage'
 import {
@@ -364,6 +366,10 @@ export default function App() {
               }
             >
               <Route index element={<AdminPage />} />
+              <Route path="thong-ke" element={<Dashboard />} />
+              <Route path="don-vi" element={<PartnerAdmin />} />
+              <Route path="dich-vu" element={<DirectoryAdmin />} />
+              <Route path="nhiem-vu" element={<MissionStudio />} />
               <Route path="noi-dung" element={<AdminContent />} />
               <Route path="doi-tac" element={<PartnerApprovalPage />} />
             </Route>

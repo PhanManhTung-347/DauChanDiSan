@@ -31,8 +31,13 @@ public sealed record CatalogInput([Required, StringLength(32)] string Ma, [Requi
 public sealed class DiscoveryAdminController(DauChanDiSanDbContext db, SqlProcedures sql, CurrentUser user) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery, Range(1, 5000)] int trang = 1, CancellationToken ct = default) =>
-        Ok(await db.DiSans.AsNoTracking().OrderByDescending(x => x.DiSanId).ToPageAsync(trang, 30, ct));
+    public async Task<IActionResult> List(string? q,string? trangThai,[FromQuery, Range(1, 5000)] int trang = 1, CancellationToken ct = default)
+    {
+        var rows=db.DiSans.AsNoTracking();
+        if(!string.IsNullOrWhiteSpace(q))rows=rows.Where(x=>x.Ten.Contains(q));
+        if(!string.IsNullOrWhiteSpace(trangThai))rows=rows.Where(x=>x.TrangThai==trangThai);
+        return Ok(await rows.OrderByDescending(x=>x.DiSanId).ToPageAsync(trang,30,ct));
+    }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Detail(int id, CancellationToken ct)

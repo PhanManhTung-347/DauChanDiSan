@@ -1,165 +1,33 @@
-<h1 align="center">🧭 DẤU CHÂN DI SẢN</h1>
+# Dấu Chân Di Sản
 
-<p align="center">
-  <strong>Khám phá di sản văn hóa Việt Nam và kết nối du lịch bản địa</strong>
-</p>
+Website khám phá di sản Việt Nam, tham gia trải nghiệm địa phương, check-in, viết sổ tay và lập hành trình. Bản nâng cấp dùng React + TypeScript, ASP.NET Core 10, SQL Server và mô hình phân loại câu hỏi tiếng Việt chạy trên máy chủ.
 
-<p align="center">
-  Khám phá địa điểm · Check-in GPS · Sổ tay hành trình · Trợ lý AI
-</p>
+- [Các chức năng và file mã nguồn đã thay đổi](NANG_CAP.md)
+- [Quy trình huấn luyện Machine Learning và kết quả](HUAN_LUYEN_AI.md)
+- [Kịch bản demo và kiểm thử](KIEM_THU.md)
 
-<p align="center">
-  <code>React</code> · <code>ASP.NET Core Web API</code> · <code>SQL Server</code> · <code>Firebase</code> · <code>Google Maps</code>
-</p>
+## Chạy bản demo trên Windows
 
----
+Dùng SQL Server 2022 hoặc mới hơn, .NET SDK 10, Node.js 24 và Python 3.11 hoặc 3.12. Các lệnh dưới đây dùng PowerShell và bắt đầu từ thư mục chứa README.
 
-## 🏛️ Giới thiệu
-
-**Dấu Chân Di Sản** là đề tài cuối kỳ của lớp **126LTWNC01**. Nhóm xây dựng một website để người dùng tìm hiểu các di tích, công trình kiến trúc và câu chuyện văn hóa Việt Nam, từ đó chọn những địa điểm muốn ghé thăm và ghi lại trải nghiệm của mình.
-
-Chẳng hạn, trước chuyến đi Hội An, người dùng có thể xem các địa điểm trên bản đồ và hỏi trợ lý AI nên ghé đâu nếu chỉ có một buổi chiều. Khi đến nơi, họ có thể check-in, lưu ảnh và viết vài dòng vào sổ tay để xem lại sau chuyến đi.
-
-## ✨ Chức năng của đề tài
-
-| Chức năng | Người dùng có thể làm gì? |
-| --- | --- |
-| 🏯 **Khám phá di sản** | Tìm địa điểm và xem hình ảnh, video, câu chuyện cùng thông tin tham quan. |
-| 📍 **Check-in theo vị trí** | Ghi nhận lần ghé thăm dựa trên vị trí GPS. |
-| 🗺️ **Bản đồ hành trình** | Xem tuyến đường đã đi và các điểm đã ghé trên bản đồ. |
-| 📓 **Sổ tay hành trình** | Lưu ảnh, ghi chú và những kỷ niệm trong chuyến đi. |
-| 🎯 **Nhiệm vụ khám phá** | Thực hiện các nhiệm vụ gắn với địa điểm và theo dõi tiến độ. |
-| 💬 **Trợ lý AI** | Hỏi cách sử dụng hệ thống, tìm địa điểm phù hợp và nhận gợi ý lịch trình. |
-| 🤝 **Đóng góp cộng đồng** | Bình luận, đề xuất địa điểm hoặc gửi thông tin bổ sung để kiểm duyệt. |
-
-## 👥 Vai trò trong hệ thống
-
-| Vai trò | Quyền chính |
-| --- | --- |
-| **Khách** | Tra cứu địa điểm, đọc câu chuyện và xem bản đồ di sản. |
-| **Người dùng** | Check-in, lưu hành trình, viết sổ tay, bình luận và gửi đóng góp. |
-| **Cán bộ văn hóa** | Xem xét và duyệt nội dung di sản do cộng đồng gửi. |
-| **Quản trị viên** | Quản lý tài khoản, phân quyền và nội dung trên hệ thống. |
-
-## 🛠️ Công nghệ sử dụng
-
-| Thành phần | Công nghệ |
-| --- | --- |
-| **Giao diện web** | React 19, TypeScript, Vite |
-| **Backend** | C#, ASP.NET Core 10 Web API |
-| **Cơ sở dữ liệu** | Microsoft SQL Server |
-| **Xác thực** | Firebase Authentication |
-| **Bản đồ và vị trí** | Google Maps, GPS |
-| **Trợ lý AI** | Mô hình Decision Tree (Python) + Gemini |
-| **Kiểm thử API** | Swagger UI |
-
----
-
-## 🚀 Hướng dẫn chạy dự án
-
-### Yêu cầu cài đặt
-
-| Phần mềm | Phiên bản | Kiểm tra |
-| --- | --- | --- |
-| **.NET SDK** | 10.0 | `dotnet --version` |
-| **Node.js** | 20 trở lên | `node --version` |
-| **SQL Server** | 2019 trở lên | Mở SSMS kiểm tra |
-| **Python** | 3.9 trở lên | `python --version` |
-| **SSMS** | Bất kỳ | Để chạy script SQL |
-
----
-
-### Bước 1 — Tạo cơ sở dữ liệu
-
-Mở **SSMS**, kết nối tới `localhost`, sau đó mở và chạy lần lượt từng file SQL dưới đây (nhấn **F5** để thực thi):
-
-```
-1. DauChanDiSan.sql       ← Tạo database và toàn bộ bảng
-2. Bosung1.sql            ← Bổ sung cấu trúc
-3. Bosung2.sql            ← Bổ sung cấu trúc
-4. SQLDuLieuMau.sql       ← Chèn dữ liệu mẫu
-```
-
-> ⚠️ Chạy đúng thứ tự, không bỏ bước nào.
-
----
-
-### Bước 2 — Cấu hình Backend
-
-**2.1. Firebase — Service Account**
-
-1. Tải file key từ Firebase Console hoặc nhận từ nhóm.
-2. Tạo thư mục `D:\Secrets\` trên máy và lưu file vào:
-   ```
-   D:\Secrets\dauchandisan-bde24-firebase-adminsdk-fbsvc-8ca5d88f9f.json
-   ```
-3. File `backend/DauChanDiSan.Api/Properties/launchSettings.json` đã cấu hình sẵn đúng đường dẫn này:
-   ```json
-   "GOOGLE_APPLICATION_CREDENTIALS": "D:\\Secrets\\dauchandisan-bde24-firebase-adminsdk-fbsvc-8ca5d88f9f.json"
-   ```
-   *(Nếu bạn lưu ở ổ đĩa hoặc đường dẫn khác, chỉ cần sửa lại dòng này trong `launchSettings.json` cho khớp).*
-
-**2.2. Firebase — Project ID**
-
-Mở file `backend/DauChanDiSan.Api/appsettings.json` và điền thông tin:
-
-```json
-"Firebase": {
-  "ProjectId": "dauchandisan-bde24",
-  "StorageBucket": "dauchandisan-bde24.appspot.com"
-}
-```
-
-**2.3. Cài đặt Trợ lý AI (Python)**
-
-Thư mục `HuanLuyen/` (chứa mô hình AI và code phân loại ý định) **đã được tích hợp sẵn** trong backend:
-```
-backend/DauChanDiSan.Api/HuanLuyen/
-├── predict_intent.py
-├── intent_tree.joblib
-├── train_intents.py
-└── dau_chan_di_san_intents.csv
-```
-
-Bạn chỉ cần cài các thư viện Python:
-
-```powershell
-pip install scikit-learn joblib pandas
-```
-
-Backend `appsettings.json` đã cấu hình sẵn:
-```json
-"LocalAI": {
-  "ScriptPath": "HuanLuyen/predict_intent.py",
-  "PythonExe": "python"
-}
-```
-
-> Nếu lệnh Python trên máy là `py` hoặc `python3`, hãy đổi giá trị `PythonExe` cho phù hợp.
-
----
-
-### Bước 3 — Chạy Backend
+1. Trong SSMS, chạy toàn bộ **DauChanDiSan.sql** trên instance dành cho demo. File đã bao gồm cấu trúc, các phần bổ sung và dữ liệu mẫu. Nếu đã có database bản trước trong ZIP gốc, bản nâng cấp dùng lại cùng schema. Khi muốn tạo dữ liệu mẫu mới, dùng instance thử riêng để giữ dữ liệu hiện tại.
+2. Cấu hình và mở backend trong terminal thứ nhất.
 
 ```powershell
 cd backend/DauChanDiSan.Api
-dotnet restore
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r HuanLuyen/requirements.txt
+dotnet user-secrets set "LocalAI:PythonExe" (Resolve-Path .\.venv\Scripts\python.exe).Path
+dotnet user-secrets set "ConnectionStrings:DauChanDiSan" "Server=localhost;Database=DauChanDiSan;Trusted_Connection=True;TrustServerCertificate=True"
+$demoKey = [guid]::NewGuid().ToString("N")
+dotnet user-secrets set "DevAuth:Key" $demoKey
+Write-Host "Khóa demo trên máy này: $demoKey"
 dotnet run --launch-profile https
 ```
 
-Sau khi khởi động, kiểm tra:
+Thay `localhost` bằng tên instance của bạn, ví dụ `.\SQLEXPRESS`. Mở `http://localhost:5080/api/health` để kiểm tra SQL và `http://localhost:5080/api/ai/trang-thai` để kiểm tra sự hiện diện của mô hình. Kiểm tra thực thi Python bằng cách gửi một câu hỏi trong chat.
 
-| Địa chỉ | Kết quả mong đợi |
-| --- | --- |
-| `http://localhost:5080/api/health` | `{"status":"ok"}` |
-| `http://localhost:5080/api/ai/trang-thai` | `{"daCauHinh":true,"cheDo":"LOCAL"}` |
-| `https://localhost:7152/swagger` | Giao diện Swagger UI |
-
----
-
-### Bước 4 — Chạy Frontend
-
-Mở **terminal mới** (giữ backend đang chạy), sau đó:
+3. Mở frontend trong terminal thứ hai.
 
 ```powershell
 cd frontend
@@ -167,24 +35,33 @@ npm ci
 npm run dev
 ```
 
-Mở trình duyệt tại: **http://localhost:5173**
+Mở `http://localhost:5173` → **Đăng nhập** → **Tài khoản dùng thử local** → chọn vai trò → nhập khóa vừa tạo. Có thể demo bằng tài khoản quản trị, kiểm duyệt, đối tác và thành viên. Với check-in thành công, trình duyệt phải được cấp quyền vị trí và tọa độ phải nằm trong bán kính của di sản.
 
-> Vite đã cấu hình proxy sẵn — mọi request tới `/api` sẽ tự động chuyển sang backend tại `http://localhost:5080`.
+## Dùng đăng nhập Firebase và OTP thật
 
----
+Sao chép `frontend/.env.example` thành `frontend/.env.local`. Điền bốn giá trị Firebase Web App của nhóm. Trong Firebase Authentication bật Email/Password và Google, đồng thời khai báo tên miền của website. Đặt `GOOGLE_APPLICATION_CREDENTIALS` trỏ tới JSON service account trên máy chạy API. Cấu hình ProjectId phải trùng giữa hai phía. Đối với đăng ký mới, cấu hình thêm SMTP.
 
-### Thứ tự khởi động mỗi lần chạy lại
-
+```powershell
+# Trong backend/DauChanDiSan.Api
+$env:GOOGLE_APPLICATION_CREDENTIALS = "D:\Secrets\firebase-admin.json"
+dotnet user-secrets set "Firebase:ProjectId" "<project-id>"
+dotnet user-secrets set "Registration:Smtp:Host" "<smtp-host>"
+dotnet user-secrets set "Registration:Smtp:Port" "587"
+dotnet user-secrets set "Registration:Smtp:User" "<smtp-user>"
+dotnet user-secrets set "Registration:Smtp:Password" "<smtp-password>"
+dotnet user-secrets set "Registration:Smtp:From" "<email-gui>"
+dotnet user-secrets set "Registration:OtpSecret" ([guid]::NewGuid().ToString("N"))
 ```
-1. Đảm bảo SQL Server đang chạy
-2. Terminal 1 → cd backend/DauChanDiSan.Api → dotnet run --launch-profile https
-3. Terminal 2 → cd frontend → npm run dev
-4. Mở http://localhost:5173
-```
 
----
+Khởi động lại API và Vite sau khi thay cấu hình. Media mặc định lưu ngoài wwwroot, trong `App_Data/uploads`. Để dùng Firebase Storage, cấu hình `Storage:Provider=Firebase` và `Firebase:StorageBucket` của nhóm. Bản đồ hành trình dùng Leaflet. Các ô bản đồ có thể cần mạng.
 
-## 🎓 Thành viên nhóm
+## Build và đóng gói lại
+
+Trong `frontend`, chạy `npm run lint` và `npm run build`. Sao chép **nội dung** `dist` vào `backend/DauChanDiSan.Api/wwwroot`, sau đó chạy `dotnet publish -c Release` từ thư mục API. ZIP này có sẵn giao diện đã build. Để đăng nhập Firebase trên bản build, điền cấu hình web trước khi build lại. Chế độ chọn tài khoản demo chỉ hiện khi chạy Vite ở môi trường phát triển.
+
+Máy chạy bản publish cũng cần Python và các thư viện trong `HuanLuyen/requirements.txt`. Trỏ `LocalAI__PythonExe` tới Python trên máy đó. Dockerfile gốc là Windows .NET runtime, cần bổ sung Python riêng nếu triển khai bằng container.
+
+## Thành viên
 
 | STT | Họ và tên | Mã sinh viên | Lớp học phần |
 | :---: | --- | --- | --- |
@@ -193,9 +70,3 @@ Mở trình duyệt tại: **http://localhost:5173**
 | 03 | **Nguyễn Hữu Tú** | `2415053122346` | `126LTWNC01` |
 | 04 | **Phan Mạnh Tùng** | `2415053122347` | `126LTWNC01` |
 | 05 | **Đoàn Ngọc Tường** | `2415053122348` | `126LTWNC01` |
-
----
-
-<p align="center">
-  <em>Đề tài cuối kỳ · Lớp học phần 126LTWNC01</em>
-</p>

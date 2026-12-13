@@ -3,7 +3,7 @@ from pathlib import Path
 import joblib
 
 folder = Path(__file__).resolve().parent
-model = joblib.load(folder / "intent_tree.joblib")
+model = joblib.load(folder / "intent_classifier.joblib")
 
 test_cases = [
     ("Ở Quảng Nam cũ có di tích nào đáng tham quan?", "TIM_DI_TICH"),

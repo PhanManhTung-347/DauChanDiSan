@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -20,13 +20,13 @@ public sealed class LocalIntentService(
     }
 
     public bool IsConfigured => ScriptPath is { } path && File.Exists(path)
-        && File.Exists(Path.Combine(Path.GetDirectoryName(path)!, "intent_tree.joblib"));
+        && File.Exists(Path.Combine(Path.GetDirectoryName(path)!, "intent_classifier.joblib"));
 
     public async Task<string> PredictAsync(string question, CancellationToken ct)
     {
         var path = ScriptPath;
         if (path is null || !IsConfigured)
-            throw new ApiFault(503, "Hãy cấu hình predict_intent.py và đặt intent_tree.joblib cùng thư mục.");
+            throw new ApiFault(503, "Hãy cấu hình predict_intent.py và đặt intent_classifier.joblib cùng thư mục.");
 
         var executable = config["LocalAI:PythonExe"];
         var start = new ProcessStartInfo
