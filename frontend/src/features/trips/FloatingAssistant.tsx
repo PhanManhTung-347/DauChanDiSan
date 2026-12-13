@@ -7,7 +7,7 @@ import './chat-trip.css'
 
 type Reference = { loai: string; id: number; tieuDe?: string; url?: string | null }
 type Reply = { tinNhanAiId: number; traLoi: string; nguon: Reference[]; diem: { ngay: number }[] }
-type Message = { id: number; user: boolean; text: string; link?: { to: string; label: string }; reply?: Reply; days?: number }
+type Message = { id: number; user: boolean; text: string; link?: { to: string; label: string }; reply?: Reply; days?: number; departure?:string }
 type Topic = { title: string; pattern: RegExp; answer: string; to: string; label: string }
 
 const topics: Topic[] = [
@@ -47,6 +47,7 @@ export function FloatingAssistant({ authenticated }: { authenticated: boolean })
   const [chatId, setChatId] = useState<number>()
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
+  const [departure,setDeparture]=useState(today())
   const [days, setDays] = useState(1)
   const [pending, setPending] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -115,9 +116,9 @@ export function FloatingAssistant({ authenticated }: { authenticated: boolean })
 
       const count = tripDays(question, days)
       const reply = await api<Reply>('/ai/hoi-thoai/' + id + '/tin-nhan', 'POST',
-        { cauHoi: question, soNgay: count }, abort.signal)
+        { cauHoi: question, soNgay: count, ngayKhoiHanh:departure||null }, abort.signal)
       if (abort.signal.aborted) return
-      append(question, { text: reply.traLoi, reply, days: count })
+      append(question, { text: reply.traLoi, reply, days: count, departure })
       setDraft('')
     } catch (err) {
       if (!abort.signal.aborted) setError(errorText(err))
@@ -183,7 +184,7 @@ export function FloatingAssistant({ authenticated }: { authenticated: boolean })
               event.preventDefault()
               void save(message, String(new FormData(event.currentTarget).get('start') ?? ''))
             }}>
-              <label>Ngày khởi hành<input type="date" name="start" defaultValue={today()} required /></label>
+              <label>Ngày khởi hành<input type="date" name="start" defaultValue={message.departure||today()} required /></label>
               <button type="submit" disabled={busy}>Lưu vào hành trình</button>
             </form>)}
         </article>)}
@@ -192,6 +193,7 @@ export function FloatingAssistant({ authenticated }: { authenticated: boolean })
       </div>
       <form className="dcds-chat-compose" onSubmit={event => { event.preventDefault(); void send(draft) }}>
         {error && <p className="dcds-chat-error" role="alert">{error}</p>}
+        <label>Khởi hành<input type="date" value={departure} onChange={e=>setDeparture(e.target.value)} /></label>
         <label>Số ngày mặc định
           <input type="number" min={1} max={14} value={days} disabled={busy}
             onChange={event => setDays(Math.max(1, Math.min(14, Number(event.target.value) || 1)))} />

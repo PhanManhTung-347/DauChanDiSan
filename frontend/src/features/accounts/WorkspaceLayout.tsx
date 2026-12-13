@@ -3,7 +3,11 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 
 export function WorkspaceLayout({ area }: { area: 'admin' | 'culture' | 'partner' }) {
   const items = area === 'admin'
-    ? [{ to:'/quan-tri', name:'Tài khoản và phân quyền', icon:UsersRound }, { to:'/quan-tri/don-doi-tac', name:'Đơn đăng ký đối tác', icon:Building2 },
+    ? [{ to:'/quan-tri', name:'Tài khoản và phân quyền', icon:UsersRound }, { to:'/quan-tri/doi-tac', name:'Đơn đăng ký đối tác', icon:Building2 },
+       { to:'/quan-tri/thong-ke', name:'Thống kê', icon:ListChecks },
+       { to:'/quan-tri/don-vi', name:'Đơn vị và thành viên', icon:Building2 },
+       { to:'/quan-tri/dich-vu', name:'Dịch vụ du lịch', icon:Landmark },
+       { to:'/quan-tri/nhiem-vu', name:'Soạn nhiệm vụ', icon:ListChecks },
        { to:'/quan-tri/noi-dung', name:'Nội dung và nhiệm vụ', icon:Files }, { to:'/kiem-duyet', name:'Sang khu vực văn hóa', icon:Landmark }]
     : area === 'culture'
       ? [{ to:'/kiem-duyet', name:'Hàng chờ đóng góp', icon:ListChecks }, { to:'/kiem-duyet/di-san', name:'Di sản và đánh giá', icon:Landmark }]

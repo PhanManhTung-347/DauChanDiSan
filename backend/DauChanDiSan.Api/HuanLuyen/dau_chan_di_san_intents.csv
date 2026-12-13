@@ -95,3 +95,28 @@ N24,"Hành trình Quảng Nam cũ vừa xếp, bỏ một điểm tháp Chăm đ
 N24,"Chuyển buổi tham quan Mỹ Sơn ở Quảng Nam cũ lên sáng sớm để tránh nắng, chi phí 800k giữ nguyên.",SUA_HANH_TRINH
 N24,Đổi khách sạn trong lịch đi Quảng Nam cũ sang homestay nào tầm tám trăm nghìn một đêm giúp mình.,SUA_HANH_TRINH
 N24,"Trong chuyến Quảng Nam cũ hai củ cho cả nhóm, bỏ một điểm làng cổ và chuyển buổi tham quan còn lại sang sáng.",SUA_HANH_TRINH
+
+M11,Liệt kê địa danh cổ ở Hội An,TIM_DI_TICH
+M11,Ở Hội An có những di sản nào nhỉ,TIM_DI_TICH
+M12,Mỹ Sơn có gì để tham quan,TIM_DI_TICH
+M12,Giới thiệu vài điểm tham quan ở Mỹ Sơn,TIM_DI_TICH
+M13,Có công trình cổ nào ở Hà Nội,TIM_DI_TICH
+M13,Hà Nội có di tích gì gần trung tâm,TIM_DI_TICH
+M21,Xếp lịch hai ngày tại Đà Nẵng,LAP_HANH_TRINH
+M21,Lập hành trình Đà Nẵng cho gia đình,LAP_HANH_TRINH
+M22,Chia các điểm thăm Huế thành ba ngày,LAP_HANH_TRINH
+M22,Lên kế hoạch tham quan Huế trong ba hôm,LAP_HANH_TRINH
+M23,Sắp một chuyến tham quan Hà Nội,LAP_HANH_TRINH
+M23,Thiết kế lịch một ngày quanh Hà Nội,LAP_HANH_TRINH
+M31,Xếp lịch Huế với ngân sách một triệu,LAP_THEO_NGAN_SACH
+M31,Có một triệu cho cả chuyến đi Huế,LAP_THEO_NGAN_SACH
+M32,Lên kế hoạch Hội An dưới hai triệu đồng,LAP_THEO_NGAN_SACH
+M32,Hội An hai người với ngân sách 2 triệu,LAP_THEO_NGAN_SACH
+M33,Ba người chỉ có 900 nghìn nên đi thế nào,LAP_THEO_NGAN_SACH
+M33,Dự trù chi phí ba người dưới 900 nghìn,LAP_THEO_NGAN_SACH
+M41,Bỏ bữa tối ngày 2 khỏi lịch,SUA_HANH_TRINH
+M41,Xóa điểm ăn tối ngày hai,SUA_HANH_TRINH
+M42,Đổi khách sạn ngày thứ hai,SUA_HANH_TRINH
+M42,Thay chỗ nghỉ đêm ngày 2,SUA_HANH_TRINH
+M43,Giữ các ngày khác và bỏ bữa trưa ngày 1,SUA_HANH_TRINH
+M43,Loại bữa trưa ngày đầu khỏi hành trình,SUA_HANH_TRINH

@@ -15,9 +15,10 @@ namespace DauChanDiSan.Api.Features.Experiences;
 public sealed class ExperienceAdminController(DauChanDiSanDbContext db, SqlProcedures sql, CurrentUser user) : ControllerBase
 {
     [HttpGet("trai-nghiem")]
-    public async Task<IActionResult> Experiences(string? trangThai, [FromQuery, Range(1, 5000)] int trang = 1, CancellationToken ct = default)
+    public async Task<IActionResult> Experiences(string? q,string? trangThai, [FromQuery, Range(1, 5000)] int trang = 1, CancellationToken ct = default)
     {
         var query = db.TraiNghiems.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(q)) query = query.Where(x=>x.Ten.Contains(q));
         if (!string.IsNullOrWhiteSpace(trangThai)) query = query.Where(x => x.TrangThai == trangThai);
         return Ok(await query.OrderByDescending(x => x.TraiNghiemId).Skip((trang - 1) * 30).Take(30).ToListAsync(ct));
     }

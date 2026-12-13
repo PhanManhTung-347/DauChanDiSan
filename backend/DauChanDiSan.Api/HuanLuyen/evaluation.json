@@ -1,0 +1,155 @@
+{
+  "selected": "LogisticRegression",
+  "candidate_f1": {
+    "DecisionTree": 0.5882728586118418,
+    "LogisticRegression": 0.8415846546382358
+  },
+  "sklearn": "1.8.0",
+  "labels": [
+    "LAP_HANH_TRINH",
+    "LAP_THEO_NGAN_SACH",
+    "SUA_HANH_TRINH",
+    "TIM_DI_TICH"
+  ],
+  "train_rows": 120,
+  "groups": 36,
+  "holdout_rows": 16,
+  "cross_validation": {
+    "accuracy": 0.8416666666666667,
+    "f1_macro": 0.8415846546382358,
+    "confusion_matrix": [
+      [
+        22,
+        3,
+        4,
+        1
+      ],
+      [
+        3,
+        25,
+        2,
+        0
+      ],
+      [
+        4,
+        1,
+        25,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        29
+      ]
+    ],
+    "per_class": {
+      "LAP_HANH_TRINH": {
+        "precision": 0.7586206896551724,
+        "recall": 0.7333333333333333,
+        "f1-score": 0.7457627118644068,
+        "support": 30.0
+      },
+      "LAP_THEO_NGAN_SACH": {
+        "precision": 0.8620689655172413,
+        "recall": 0.8333333333333334,
+        "f1-score": 0.847457627118644,
+        "support": 30.0
+      },
+      "SUA_HANH_TRINH": {
+        "precision": 0.78125,
+        "recall": 0.8333333333333334,
+        "f1-score": 0.8064516129032258,
+        "support": 30.0
+      },
+      "TIM_DI_TICH": {
+        "precision": 0.9666666666666667,
+        "recall": 0.9666666666666667,
+        "f1-score": 0.9666666666666667,
+        "support": 30.0
+      },
+      "accuracy": 0.8416666666666667,
+      "macro avg": {
+        "precision": 0.8421515804597701,
+        "recall": 0.8416666666666667,
+        "f1-score": 0.8415846546382358,
+        "support": 120.0
+      },
+      "weighted avg": {
+        "precision": 0.8421515804597701,
+        "recall": 0.8416666666666667,
+        "f1-score": 0.8415846546382358,
+        "support": 120.0
+      }
+    }
+  },
+  "holdout": {
+    "accuracy": 0.9375,
+    "f1_macro": 0.9365079365079365,
+    "confusion_matrix": [
+      [
+        3,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        4,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        4,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        4
+      ]
+    ],
+    "per_class": {
+      "LAP_HANH_TRINH": {
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1-score": 0.8571428571428571,
+        "support": 4.0
+      },
+      "LAP_THEO_NGAN_SACH": {
+        "precision": 0.8,
+        "recall": 1.0,
+        "f1-score": 0.8888888888888888,
+        "support": 4.0
+      },
+      "SUA_HANH_TRINH": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 4.0
+      },
+      "TIM_DI_TICH": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 4.0
+      },
+      "accuracy": 0.9375,
+      "macro avg": {
+        "precision": 0.95,
+        "recall": 0.9375,
+        "f1-score": 0.9365079365079365,
+        "support": 16.0
+      },
+      "weighted avg": {
+        "precision": 0.95,
+        "recall": 0.9375,
+        "f1-score": 0.9365079365079365,
+        "support": 16.0
+      }
+    }
+  }
+}
