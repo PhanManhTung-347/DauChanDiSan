@@ -1,0 +1,60 @@
+.community-panel {
+  min-width: 0;
+  padding: 14px clamp(14px, 2vw, 22px);
+  color: var(--muted);
+  background: linear-gradient(115deg, #fffaf0, var(--sheet));
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--gold);
+  border-radius: 12px;
+  font-size: .87rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.community-home, .community-journal, .community-tickets { margin-top: 16px; }
+.community-contributions { margin-bottom: 16px; }
+.community-main, .community-actions, .community-stop { display: flex; flex-wrap: wrap; align-items: center; }
+.community-main { justify-content: space-between; gap: 8px 20px; }
+.community-copy { display: grid; flex: 1 1 22rem; min-width: 0; gap: 3px; }
+.community-copy > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dark-wine);
+  font: 600 1.36rem/1.25 var(--serif);
+}
+.community-home .community-copy > strong { font-size: 1.65rem; }
+.community-actions { gap: 6px; }
+.community-actions a, .community-challenge, .community-stop a, .community-awards li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--wine);
+  font-weight: 600;
+}
+.community-panel svg, .community-stop svg { flex: none; }
+.community-actions a {
+  min-height: 40px;
+  padding: 6px 11px;
+  font-size: .82rem;
+  background: #fffdf8;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.community-actions a:hover { border-color: var(--wine); }
+.community-challenge, .community-awards {
+  margin: 11px 0 0;
+  padding: 9px 0 0;
+  border-top: 1px dashed var(--line);
+}
+.community-challenge { min-height: 44px; }
+.community-awards { display: grid; gap: 8px; list-style: none; }
+.community-challenge span, .community-awards li span { flex: 1; }
+.community-challenge b, .community-awards b { max-width: 40%; font-size: .8rem; color: var(--dark-wine); }
+.community-challenge:hover span, .community-stop a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.community-stop { gap: 0 10px; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.community-stop a { min-height: 36px; }
+@media (max-width: 520px) {
+  .community-actions a { padding-inline: 9px; min-height: 44px; }
+  .community-stop a { min-height: 40px; }
+}

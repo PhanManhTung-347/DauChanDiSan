@@ -1,11 +1,11 @@
 import { useId, useLayoutEffect, useRef } from 'react'
-import { ArrowRight, BookOpen, ListChecks, MapPin, X } from 'lucide-react'
+import { ArrowRight, BookOpen, Compass, MapPin, X } from 'lucide-react'
 import './mission-welcome.css'
 
 const missionTypes = [
-  { icon: BookOpen, title: 'Đọc chuyện di sản', detail: 'Tìm hiểu con người và câu chuyện phía sau mỗi di sản.' },
-  { icon: ListChecks, title: 'Thử sức trắc nghiệm', detail: 'Trả lời câu hỏi để ôn lại những điều vừa khám phá.' },
-  { icon: MapPin, title: 'Check-in tại di sản', detail: 'Ghi dấu chuyến thăm ngay tại nơi bạn đặt chân đến.' },
+  { icon: Compass, title: 'Chọn thử thách', detail: 'Lọc theo sở thích hoặc xem gợi ý theo hành trình. Đọc mục tiêu và phần thưởng trên từng thẻ.' },
+  { icon: MapPin, title: 'Check-in và khám phá', detail: 'Check-in bằng GPS để ghi dấu di sản và tỉnh thành. Với trải nghiệm, đối tác cần xác nhận bạn đã tham gia.' },
+  { icon: BookOpen, title: 'Học và chia sẻ', detail: 'Làm bài kiểm tra sau khi đọc, viết nhật ký gắn với check-in GPS hoặc gửi đóng góp để được xét duyệt.' },
 ]
 
 export function MissionWelcome({ onDismiss }: { onDismiss: (continueToList: boolean) => void }) {
@@ -55,7 +55,7 @@ export function MissionWelcome({ onDismiss }: { onDismiss: (continueToList: bool
           </figcaption>
         </figure>
         <div className="mw-copy">
-          <p className="mw-kicker">Sổ tay nhiệm vụ</p>
+          <p className="mw-kicker">Cách tham gia thử thách</p>
           <h2 className="mw-title" id={titleId}>Mỗi khám phá, <em>một dấu ấn</em></h2>
           <dl className="mw-types">
             {missionTypes.map(({ icon: Icon, title, detail }) => (
@@ -65,7 +65,7 @@ export function MissionWelcome({ onDismiss }: { onDismiss: (continueToList: bool
               </div>
             ))}
           </dl>
-          <p className="mw-note">Thành viên nhận thưởng theo từng nhiệm vụ. Chỉ một số nhiệm vụ có huy hiệu.</p>
+          <p className="mw-note">Đăng nhập để lưu tiến độ. Xem điểm và huy hiệu đã nhận trong Hộ chiếu di sản.</p>
           <button className="mw-continue" ref={continueRef} type="button" onClick={() => onDismiss(true)}>
             Tiếp tục khám phá <ArrowRight size={18} aria-hidden="true" />
           </button>

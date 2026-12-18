@@ -99,8 +99,39 @@ public sealed class MissionsController(DauChanDiSanDbContext db, SqlProcedures s
 public sealed class MissionAdminController(DauChanDiSanDbContext db, CurrentUser user) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken ct) =>
-        Ok(await db.NhiemVus.AsNoTracking().OrderByDescending(x => x.NhiemVuId).Take(100).ToListAsync(ct));
+    public async Task<IActionResult> List(CancellationToken ct)
+    {
+        var rows = await db.NhiemVus.AsNoTracking().OrderByDescending(x => x.NhiemVuId)
+            .Select(x => new { Row = x, HasProgress = x.TienDoNhiemVus.Any() || x.CauHoiNhiemVus.Any(q => q.LuaChonCauHois.Any(a => a.KetQuaTraLois.Any())) })
+            .ToListAsync(ct);
+        return Ok(rows.Select(item =>
+        {
+            var x = item.Row;
+            return new { x.NhiemVuId, x.Ten, x.MoTa, x.Loai, x.DiSanId, x.LoaiDiSanId, x.SoDiSanCanDat, x.HuyHieuId,
+                x.BatDauUtc, x.KetThucUtc, x.CongKhai, daCoTienDo = item.HasProgress, phienBan = Version(x) };
+        }));
+    }
+
+    // This table predates SQL rowversion. Compare a snapshot of all editable scalar fields under the write lock.
+    internal static string Version(NhiemVu row) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { row.NhiemVuId, row.Ten, row.MoTa, row.Loai, row.DiSanId,
+            row.LoaiDiSanId, row.SoDiSanCanDat, row.HuyHieuId, row.BatDauUtc, row.KetThucUtc, row.CongKhai })));
+
+    public sealed record TextInput([Required, StringLength(160)] string Ten, [Required, StringLength(800)] string MoTa,
+        [Required, StringLength(64)] string PhienBan);
+
+    [HttpPut("{id:int}/mo-ta")]
+    public async Task<IActionResult> UpdateText(int id, TextInput input, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var row = await LockMissionAsync(id, ct);
+        if (Version(row) != input.PhienBan) throw new ApiFault(409, "Nhiệm vụ đã thay đổi. Hãy tải lại trước khi sửa.");
+        row.Ten = input.Ten.Trim();
+        row.MoTa = input.MoTa.Trim();
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return NoContent();
+    }
 
     [HttpPost]
     public async Task<IActionResult> Create(MissionInput input, CancellationToken ct)
@@ -117,7 +148,10 @@ public sealed class MissionAdminController(DauChanDiSanDbContext db, CurrentUser
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var row = await LockMissionAsync(id, ct);
-        if (row.CongKhai || await db.TienDoNhiemVus.AnyAsync(x => x.NhiemVuId == id, ct))
+        if (input.PhienBan != null && Version(row) != input.PhienBan)
+            throw new ApiFault(409, "Nhiệm vụ đã thay đổi. Hãy tải lại trước khi sửa.");
+        if (row.CongKhai || await db.TienDoNhiemVus.AnyAsync(x => x.NhiemVuId == id, ct)
+            || await db.KetQuaTraLois.AnyAsync(x => x.LuaChonCauHoi.CauHoi.NhiemVuId == id, ct))
             throw new ApiFault(409, "Chỉ sửa nhiệm vụ đang ẩn và chưa có tiến độ.");
         if (input.Loai != row.Loai && await db.CauHoiNhiemVus.AnyAsync(x => x.NhiemVuId == id, ct))
             throw new ApiFault(409, "Hãy xóa câu hỏi nháp trước khi đổi loại nhiệm vụ.");
@@ -135,7 +169,8 @@ public sealed class MissionAdminController(DauChanDiSanDbContext db, CurrentUser
     public async Task<IActionResult> CreateBadge(BadgeInput input, CancellationToken ct)
     {
         MediaValidation.RequireOwner(user.Id, input.AnhPath);
-        var row = new HuyHieu { Ma = input.Ma.Trim(), Ten = input.Ten.Trim(), MoTa = input.MoTa, AnhPath = input.AnhPath };
+        var code = string.IsNullOrWhiteSpace(input.Ma) ? AdministrativeCode.Create(input.Ten) : input.Ma.Trim();
+        var row = new HuyHieu { Ma = code, Ten = input.Ten.Trim(), MoTa = input.MoTa, AnhPath = input.AnhPath };
         db.HuyHieus.Add(row);
         await db.SaveChangesAsync(ct);
         return StatusCode(201, new { row.HuyHieuId });
