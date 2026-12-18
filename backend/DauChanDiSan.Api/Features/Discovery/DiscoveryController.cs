@@ -11,14 +11,18 @@ using Microsoft.EntityFrameworkCore;
 namespace DauChanDiSan.Api.Features.Discovery;
 
 
+public sealed record HeritageReviewInput([Range(1, 5)] byte SoSao, [StringLength(1000)] string? NoiDung,
+    [StringLength(450)] string? AnhPath = null, [StringLength(450)] string? VideoPath = null, bool GoAnh = false, bool GoVideo = false);
+
 [ApiController, Route("api/di-san")]
 public sealed class DiscoveryController(DauChanDiSanDbContext db, SqlProcedures sql, CurrentUser user) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery, StringLength(100)] string? q, int? tinhThanhId, int? loaiDiSanId,
+    public async Task<IActionResult> List([FromQuery, StringLength(100)] string? q, int? tinhThanhId, int? loaiDiSanId, int? diSanId,
         [FromQuery, Range(1, 5000)] int trang = 1, [FromQuery, Range(1, 100)] int kichThuoc = 20, CancellationToken ct = default)
     {
         var query = db.VwDiSanCongKhais.AsNoTracking();
+        if (diSanId is not null) query = query.Where(x => x.DiSanId == diSanId);
         if (!string.IsNullOrWhiteSpace(q))
             query = query.Where(x => EF.Functions.Collate(x.Ten, "Latin1_General_100_CI_AI_SC").Contains(q)
                 || EF.Functions.Collate(x.TomTat, "Latin1_General_100_CI_AI_SC").Contains(q));
@@ -67,6 +71,10 @@ public sealed class DiscoveryController(DauChanDiSanDbContext db, SqlProcedures 
             join d in db.VwDiSanCongKhais on f.DiSanId equals d.DiSanId
             where f.NguoiDungId == user.Id orderby f.LuuLucUtc descending select d).ToListAsync(ct));
 
+    [HttpGet("{id:int}/yeu-thich"), Authorize(Policy = Roles.Account)]
+    public async Task<IActionResult> FavoriteState(int id, CancellationToken ct) =>
+        Ok(new { daLuu = await db.DiSanYeuThiches.AsNoTracking().AnyAsync(x => x.DiSanId == id && x.NguoiDungId == user.Id, ct) });
+
     [HttpPut("{id:int}/yeu-thich"), Authorize(Policy = Roles.Account)]
     public async Task<IActionResult> AddFavorite(int id, CancellationToken ct)
     {
@@ -102,12 +110,12 @@ public sealed class DiscoveryController(DauChanDiSanDbContext db, SqlProcedures 
     {
         var canReview = await db.CheckInDiSans.AnyAsync(x => x.DiSanId == id && x.NguoiDungId == user.Id, ct);
         var review = await db.DanhGiaDiSans.AsNoTracking().Where(x => x.DiSanId == id && x.NguoiDungId == user.Id)
-            .Select(x => new { x.SoSao, x.NoiDung, x.CongKhai }).SingleOrDefaultAsync(ct);
+            .Select(x => new { x.SoSao, x.NoiDung, x.CongKhai, x.AnhPath, x.VideoPath }).SingleOrDefaultAsync(ct);
         return Ok(new { daCheckIn = canReview, danhGia = review });
     }
 
     [HttpPut("{id:int}/danh-gia"), Authorize(Policy = Roles.Account)]
-    public async Task<IActionResult> Review(int id, ReviewInput input, CancellationToken ct)
+    public async Task<IActionResult> Review(int id, HeritageReviewInput input, CancellationToken ct)
     {
         await EnsurePublic(id, ct);
         var checkIn = await db.CheckInDiSans.Where(x => x.DiSanId == id && x.NguoiDungId == user.Id)
@@ -121,10 +129,14 @@ public sealed class DiscoveryController(DauChanDiSanDbContext db, SqlProcedures 
             row = new DanhGiaDiSan { NguoiDungId = user.Id, DiSanId = id, CongKhai = true };
             db.DanhGiaDiSans.Add(row);
         }
-        if (row.AnhPath != input.AnhPath) MediaValidation.RequireOwner(user.Id, input.AnhPath);
-        if (row.VideoPath != input.VideoPath) MediaValidation.RequireOwner(user.Id, input.VideoPath);
-        (row.CheckInId, row.SoSao, row.NoiDung, row.AnhPath, row.VideoPath) =
-            (checkIn, input.SoSao, input.NoiDung, input.AnhPath, input.VideoPath);
+        if ((input.GoAnh && input.AnhPath is not null) || (input.GoVideo && input.VideoPath is not null))
+            throw ApiFault.Invalid("Không thể vừa thay vừa gỡ cùng một tệp.");
+        MediaValidation.RequireKind(input.AnhPath, input.VideoPath);
+        if (input.AnhPath is not null && row.AnhPath != input.AnhPath) MediaValidation.RequireOwner(user.Id, input.AnhPath);
+        if (input.VideoPath is not null && row.VideoPath != input.VideoPath) MediaValidation.RequireOwner(user.Id, input.VideoPath);
+        (row.CheckInId, row.SoSao, row.NoiDung) = (checkIn, input.SoSao, input.NoiDung);
+        if (input.GoAnh || input.AnhPath is not null) row.AnhPath = input.AnhPath;
+        if (input.GoVideo || input.VideoPath is not null) row.VideoPath = input.VideoPath;
         await db.SaveChangesAsync(ct);
         return NoContent();
     }

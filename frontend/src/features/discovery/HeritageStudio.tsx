@@ -16,7 +16,7 @@ export function HeritageStudio({id,onSaved}:{id?:number;onSaved:()=>void}) {
   const action=useAction()
   const row=detail.data?.diSan as (HeritageDetail['diSan'] & {trangThai:string;giaVeThamKhao?:number;thoiLuongPhut?:number})|undefined
   const saved=()=>{detail.reload();onSaved();update(v=>v+1)}
-  if(!catalog.data || (id && !row)) return <LoadState {...(catalog.data?detail:catalog)} retry={saved}/>
+  if(!catalog.data || (id && !row)) return <LoadState {...(catalog.data?detail:catalog)} retry={catalog.data?detail.reload:catalog.reload}/>
   const data=catalog.data
   return <section><EditorForm key={String(id)+'-'+version} title={id?'Phân loại và thông tin tham quan':'Tạo hồ sơ di sản'} reset={!id} fields={[
     ...(!id?[{name:'ten',label:'Tên di sản',required:true},{name:'slug',label:'Đường dẫn (ví dụ dai-noi-hue)',required:true},

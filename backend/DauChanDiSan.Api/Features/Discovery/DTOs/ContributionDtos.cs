@@ -47,15 +47,20 @@ public sealed record ReviewContributionInput(
     }
 }
 
+public sealed record ContributionCount(string TrangThai, int SoLuong);
+
 public sealed record ContributionDto(
     long DongGopId, int NguoiDungId, string Loai, string TieuDe, string NoiDung,
     int? DiSanId, int? TinhThanhId, int? LoaiDiSanId, string? DiaChi, decimal? ViDo, decimal? KinhDo,
     string? AnhPath, string? UrlNguon, string TrangThai, string? LyDo, int? NguoiDuyetId,
-    DateTime? DuyetLucUtc, int? DiSanCongKhaiId, int? TuLieuId, DateTime TaoLucUtc, DateTime CapNhatLucUtc)
+    DateTime? DuyetLucUtc, int? DiSanCongKhaiId, int? TuLieuId, DateTime TaoLucUtc, DateTime CapNhatLucUtc,
+    string? SlugDiSan)
 {
-    public static readonly Expression<Func<DongGopDiSan, ContributionDto>> Projection = row =>
+    // Only resolve a link while the target (or the newly published heritage) is publicly listed.
+    public static Expression<Func<DongGopDiSan, ContributionDto>> Projection(IQueryable<VwDiSanCongKhai> publicPlaces) => row =>
         new(row.DongGopId, row.NguoiDungId, row.Loai, row.TieuDe, row.NoiDung,
             row.DiSanId, row.TinhThanhId, row.LoaiDiSanId, row.DiaChi, row.ViDo, row.KinhDo,
             row.AnhPath, row.UrlNguon, row.TrangThai, row.LyDo, row.NguoiDuyetId, row.DuyetLucUtc,
-            row.DiSanCongKhaiId, row.TuLieuId, row.TaoLucUtc, row.CapNhatLucUtc);
+            row.DiSanCongKhaiId, row.TuLieuId, row.TaoLucUtc, row.CapNhatLucUtc,
+            publicPlaces.Where(d => d.DiSanId == (row.DiSanCongKhaiId ?? row.DiSanId)).Select(d => d.Slug).FirstOrDefault());
 }

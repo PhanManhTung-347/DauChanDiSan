@@ -14,7 +14,7 @@ const currency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: '
 type Place = {
   dichVuId: number; slug: string; loai: string; ten: string
   diaChi: string | null; moTa: string | null; tinhThanhId: number; tinhThanh: string
-  khuVuc: string | null; viDo: number | null; kinhDo: number | null
+  khuVuc: string | null; viDo: number | null; kinhDo: number | null; sucChuaPhong: number | null
   laDuLieuDemo: boolean; anhBia: string | null; giaTuVnd: number | null; donViGia: string | null
 }
 type Area = { tinhThanhId: number; tinhThanh: string; khuVuc: string | null }
@@ -230,7 +230,9 @@ export function TravelDirectoryDetailPage() {
             <p className="td-muted">Tọa độ {place.viDo}, {place.kinhDo}</p>
             <a className="button outline" href={mapUrl} target="_blank" rel="noopener noreferrer">Mở vị trí trên bản đồ</a>
           </> : <p className="td-muted">Chưa có tọa độ bản đồ.</p>}
+          {!food && place.sucChuaPhong != null && <p>Sức chứa tham khảo: {place.sucChuaPhong} người/phòng.</p>}
           <p><PriceSummary place={place} /></p>
+          <Link className="button primary" to={'/hanh-trinh?dichVuId=' + place.dichVuId}>Thêm vào hành trình</Link>
         </section>
       </div>
 

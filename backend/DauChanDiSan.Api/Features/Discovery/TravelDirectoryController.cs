@@ -23,7 +23,7 @@ public sealed class TravelDirectoryController(SqlProcedures sql, IWebHostEnviron
 
     private const string Listing = """
         SELECT d.DichVuId, d.Slug, d.Loai, d.Ten, d.DiaChi, d.MoTa,
-               d.TinhThanhId, t.Ten AS TinhThanh, d.KhuVuc, d.ViDo, d.KinhDo,
+               d.TinhThanhId, t.Ten AS TinhThanh, d.KhuVuc, d.ViDo, d.KinhDo, d.SucChuaPhong,
                d.LaDuLieuDemo, a.AnhPath AS AnhBia,
                COALESCE(b.GiaNhoNhat, g.GiaVnd) AS GiaTuVnd,
                CASE WHEN b.GiaNhoNhat IS NOT NULL AND d.Loai = 'QUAN_AN' THEN 'MON'
@@ -142,11 +142,11 @@ public sealed class TravelDirectoryController(SqlProcedures sql, IWebHostEnviron
     private static Place ToPlace(Dictionary<string, object?> x) => new(
         (int)x["DichVuId"]!, (string)x["Slug"]!, (string)x["Loai"]!, (string)x["Ten"]!,
         (string?)x["DiaChi"], (string?)x["MoTa"], (int)x["TinhThanhId"]!, (string)x["TinhThanh"]!,
-        (string?)x["KhuVuc"], (decimal?)x["ViDo"], (decimal?)x["KinhDo"],
+        (string?)x["KhuVuc"], (decimal?)x["ViDo"], (decimal?)x["KinhDo"], (short?)x["SucChuaPhong"],
         (bool)x["LaDuLieuDemo"]!, (string?)x["AnhBia"], (decimal?)x["GiaTuVnd"], (string?)x["DonViGia"]);
 
     private sealed record Place(int DichVuId, string Slug, string Loai, string Ten, string? DiaChi,
-        string? MoTa, int TinhThanhId, string TinhThanh, string? KhuVuc, decimal? ViDo, decimal? KinhDo,
+        string? MoTa, int TinhThanhId, string TinhThanh, string? KhuVuc, decimal? ViDo, decimal? KinhDo, short? SucChuaPhong,
         bool LaDuLieuDemo, string? AnhBia, decimal? GiaTuVnd, string? DonViGia);
     private sealed record AreaOption(int TinhThanhId, string TinhThanh, string? KhuVuc);
     private sealed record Photo(int AnhId, string AnhPath, string? ChuThich);
