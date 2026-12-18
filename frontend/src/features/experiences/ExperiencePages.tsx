@@ -5,6 +5,8 @@ import { LoadState, MediaGallery } from '../../shared/ui'
 import { useResource } from '../../shared/hooks'
 import { money } from '../../shared/format'
 import { useSession } from '../accounts/session'
+import { FavoriteButton } from '../favorites/FavoriteButton'
+import { CommunityLinks } from '../missions/CommunityLinks'
 import { ExperienceBooking } from './ExperienceBooking'
 import { ExperienceImage } from './ExperienceImage'
 import { experienceMedia } from './experienceMedia'
@@ -21,6 +23,7 @@ export function ExperiencePage() {
   const detail = useResource<ExperienceDetail>(slug ? '/trai-nghiem/' + encodeURIComponent(slug) : null)
   const x = detail.data?.traiNghiem
   const photos = x && detail.data ? experienceMedia(x, detail.data.media) : null
+  const contactEmail = x?.email && !x.email.endsWith('@example.test') ? x.email : undefined
   const key = `${x?.traiNghiemId}:${profile?.nguoiDungId ?? 'guest'}`
 
   return <div className="experience-detail-page">
@@ -33,9 +36,12 @@ export function ExperiencePage() {
           <h1>{x.ten}</h1>
           {x.tenDoiTac && <p className="experience-detail-partner"><Store size={17} aria-hidden="true" /> {x.tenDoiTac}</p>}
         </div>
-        <a href="#lich-trai-nghiem" className="button experience-detail-jump" onClick={() => document.getElementById('lich-trai-nghiem')?.focus({ preventScroll: true })}>
-          <CalendarDays size={17} aria-hidden="true" /> Xem lịch <ArrowDown size={15} aria-hidden="true" />
-        </a>
+        <div className="experience-detail-header-actions">
+          <FavoriteButton loai="TRAI_NGHIEM" id={x.traiNghiemId} label={x.ten} variant="pill" className="experience-detail-fav" />
+          <a href="#lich-trai-nghiem" className="button experience-detail-jump" onClick={() => document.getElementById('lich-trai-nghiem')?.focus({ preventScroll: true })}>
+            <CalendarDays size={17} aria-hidden="true" /> Xem lịch <ArrowDown size={15} aria-hidden="true" />
+          </a>
+        </div>
       </header>
       <div className="experience-detail-grid">
         <div className="experience-detail-lead">
@@ -50,14 +56,15 @@ export function ExperiencePage() {
           <ExperienceBooking key={key} experience={x} slots={detail.data.lich} reload={detail.reload} />
         </div>
         <div className="experience-detail-information">
+          <CommunityLinks page="experience" experience={x} />
           <section className="surface experience-detail-story" aria-labelledby="experience-story-title">
             <p className="experience-detail-kicker">GIỚI THIỆU</p>
             <h2 id="experience-story-title">Về hoạt động</h2>
             <p className="prose exp-note">{x.moTa}</p>
-            {(x.dienThoai || x.email) && <div className="experience-detail-contact"><h3>Liên hệ đối tác</h3>
+            {(x.dienThoai || contactEmail) && <div className="experience-detail-contact"><h3>Liên hệ đối tác</h3>
               <div>
                 {x.dienThoai && <a href={'tel:' + x.dienThoai}><Phone size={16} aria-hidden="true" /> {x.dienThoai}</a>}
-                {x.email && <a href={'mailto:' + x.email}><Mail size={16} aria-hidden="true" /> {x.email}</a>}
+                {contactEmail && <a href={'mailto:' + contactEmail}><Mail size={16} aria-hidden="true" /> {contactEmail}</a>}
               </div>
             </div>}
           </section>

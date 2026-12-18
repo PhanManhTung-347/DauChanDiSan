@@ -2,20 +2,19 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   ArrowRight,
+  Award,
   BookOpen,
-  Bookmark,
   Building2,
   Camera,
   ChevronDown,
   Compass,
+  Heart,
   Landmark,
   LogOut,
   Map,
   Menu,
-  PencilLine,
   ShieldCheck,
   Ticket,
-  Trophy,
   X,
 } from 'lucide-react'
 import {
@@ -33,9 +32,11 @@ import { Avatar } from './features/accounts/Avatar'
 import { SessionProvider } from './features/accounts/SessionProvider'
 import { useSession } from './features/accounts/session'
 import { HomePage } from './features/discovery/HomePage'
+import { FavoritesProvider } from './features/favorites/FavoritesProvider'
 import { FloatingAssistant } from './features/trips/FloatingAssistant'
 import type { Role } from './shared/types'
 import { Empty, LoadState, PageTitle } from './shared/ui'
+import { PageMotion } from './shared/PageMotion'
 
 const AdminLayout = lazy(() => import('./features/accounts/AdminLayout').then(m => ({ default: m.AdminLayout })))
 const AdminOverview = lazy(() => import('./features/accounts/AdminOverview').then(m => ({ default: m.AdminOverview })))
@@ -45,6 +46,7 @@ const PartnerAdmin = lazy(() => import('./features/accounts/Operations').then(m 
 const DirectoryAdmin = lazy(() => import('./features/accounts/Operations').then(m => ({ default: m.DirectoryAdmin })))
 const MissionStudio = lazy(() => import('./features/accounts/MissionStudio').then(m => ({ default: m.MissionStudio })))
 const AdminContent = lazy(() => import('./features/accounts/AdminContent').then(m => ({ default: m.AdminContent })))
+const AdminCatalog = lazy(() => import('./features/accounts/AdminCatalog').then(m => ({ default: m.AdminCatalog })))
 const LoginPage = lazy(() => import('./features/accounts/LoginPage').then(m => ({ default: m.LoginPage })))
 const ProfilePage = lazy(() => import('./features/accounts/PassportPages').then(m => ({ default: m.ProfilePage })))
 const LeaderboardPage = lazy(() => import('./features/accounts/LeaderboardPage').then(m => ({ default: m.LeaderboardPage })))
@@ -56,7 +58,7 @@ const ContributionsPage = lazy(() => import('./features/discovery/ContributionPa
 const ModerationPage = lazy(() => import('./features/discovery/ContributionPages').then(m => ({ default: m.ModerationPage })))
 const CultureCatalog = lazy(() => import('./features/discovery/CultureCatalog').then(m => ({ default: m.CultureCatalog })))
 const ExplorePage = lazy(() => import('./features/discovery/ExplorePage').then(m => ({ default: m.ExplorePage })))
-const FavoritesPage = lazy(() => import('./features/discovery/DiscoveryPages').then(m => ({ default: m.FavoritesPage })))
+const FavoritesPage = lazy(() => import('./features/favorites/FavoritesPage').then(m => ({ default: m.FavoritesPage })))
 const HeritagePage = lazy(() => import('./features/discovery/DiscoveryPages').then(m => ({ default: m.HeritagePage })))
 const ExperiencesPage = lazy(() => import('./features/experiences/ExperiencesPage').then(m => ({ default: m.ExperiencesPage })))
 const ExperiencePage = lazy(() => import('./features/experiences/ExperiencePages').then(m => ({ default: m.ExperiencePage })))
@@ -67,7 +69,7 @@ const PartnerApprovalPage = lazy(() => import('./features/experiences/PartnerApp
 const TravelDirectoryPage = lazy(() => import('./features/travelDirectory/TravelDirectoryPages').then(m => ({ default: m.TravelDirectoryPage })))
 const TravelDirectoryDetailPage = lazy(() => import('./features/travelDirectory/TravelDirectoryPages').then(m => ({ default: m.TravelDirectoryDetailPage })))
 const TripsPage = lazy(() => import('./features/trips/TripPages').then(m => ({ default: m.TripsPage })))
-const AssistantPage = lazy(() => import('./features/trips/TripPages').then(m => ({ default: m.AssistantPage })))
+const AssistantPage = lazy(() => import('./features/trips/AssistantPage'))
 
 function Brand() {
   return (
@@ -106,20 +108,20 @@ function Layout() {
       : 'container page'
 
   useEffect(() => {
-    if (!location.hash) window.scrollTo(0, 0)
+    if (!location.hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [location.pathname, location.hash])
 
   useEffect(() => {
     if (!accountOpen) return
 
     const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setAccountAt(undefined)
+      if (event.key !== 'Escape') return
+      document.querySelector<HTMLButtonElement>('.account-toggle')?.focus()
+      setAccountAt(undefined)
     }
 
     const outside = (event: PointerEvent) => {
-      if (event.target instanceof Element && !event.target.closest('.account-menu')) {
-        setAccountAt(undefined)
-      }
+      if (event.target instanceof Element && !event.target.closest('.account-menu')) setAccountAt(undefined)
     }
 
     window.addEventListener('keydown', close)
@@ -156,10 +158,9 @@ function Layout() {
               <NavLink to="/kham-pha">Khám phá</NavLink>
               <NavLink to="/trai-nghiem">Trải nghiệm</NavLink>
               <NavLink to="/luu-tru-an-uong">Lưu trú &amp; Ăn uống</NavLink>
-              <NavLink to="/nhiem-vu">Nhiệm vụ</NavLink>
-              <NavLink to="/bang-xep-hang">
-                <Trophy size={15} /> Xếp hạng
-              </NavLink>
+              <NavLink to="/nhiem-vu">Thử thách di sản</NavLink>
+              <NavLink to="/bang-xep-hang">Bảng xếp hạng</NavLink>
+              <NavLink to="/dong-gop">Đóng góp di sản</NavLink>
             </nav>
 
             <div className="header-actions">
@@ -230,20 +231,20 @@ function Layout() {
       {profile && !workspace && (
         <div className="member-bar">
           <nav aria-label="Điều hướng thành viên">
-            <NavLink to="/yeu-thich"><Bookmark size={16} /> Đã lưu</NavLink>
-            <NavLink to="/check-in"><Camera size={16} /> Check-in</NavLink>
+            <NavLink to="/yeu-thich"><Heart size={16} /> Đã lưu</NavLink>
             <NavLink to="/hanh-trinh"><Map size={16} /> Hành trình</NavLink>
+            <NavLink to="/check-in"><Camera size={16} /> Check-in</NavLink>
             <NavLink to="/so-tay"><BookOpen size={16} /> Sổ tay</NavLink>
-            <NavLink to="/dong-gop"><PencilLine size={16} /> Đóng góp</NavLink>
             <NavLink to="/yeu-cau-tham-gia">
               <Ticket size={16} /> Vé trải nghiệm
             </NavLink>
+            <NavLink to="/ho-chieu"><Award size={16} /> Hộ chiếu di sản</NavLink>
           </nav>
         </div>
       )}
 
       <main id="noi-dung" className={mainClassName}>
-        <Suspense fallback={<LoadState loading />}><Outlet /></Suspense>
+        <Suspense fallback={<LoadState loading />}><PageMotion /><Outlet /></Suspense>
       </main>
 
       {!adminWorkspace && <FloatingAssistant
@@ -312,6 +313,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <SessionProvider>
+        <FavoritesProvider>
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
@@ -332,6 +334,7 @@ export default function App() {
               element={<Protected><PartnerApplicationPage /></Protected>}
             />
             <Route path="tai-khoan" element={<Protected><ProfilePage /></Protected>} />
+            <Route path="ho-chieu" element={<Protected><ProfilePage /></Protected>} />
             <Route path="yeu-thich" element={<Protected><FavoritesPage /></Protected>} />
             <Route path="check-in" element={<Protected><CheckInPage /></Protected>} />
             <Route path="so-tay" element={<Protected><JournalsPage /></Protected>} />
@@ -370,6 +373,7 @@ export default function App() {
               <Route path="dich-vu" element={<DirectoryAdmin />} />
               <Route path="nhiem-vu" element={<MissionStudio />} />
               <Route path="noi-dung" element={<AdminContent />} />
+              <Route path="danh-muc" element={<AdminCatalog />} />
               <Route path="doi-tac" element={<PartnerApprovalPage />} />
             </Route>
 
@@ -394,6 +398,7 @@ export default function App() {
             />
           </Route>
         </Routes>
+        </FavoritesProvider>
       </SessionProvider>
     </BrowserRouter>
   )

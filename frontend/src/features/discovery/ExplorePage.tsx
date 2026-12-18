@@ -5,6 +5,7 @@ import { api, qs } from '../../shared/api'
 import type { Catalog, Heritage, Page } from '../../shared/types'
 import { useAction, useResource } from '../../shared/hooks'
 import { Cover, Empty, Feedback, LoadState } from '../../shared/ui'
+import { FavoriteButton } from '../favorites/FavoriteButton'
 import { position } from '../checkins/position'
 import './explore.css'
 
@@ -20,31 +21,32 @@ function distanceLabel(distance: number) {
 function ExploreCard({ place, nearby, from }: { place: ExplorePlace; nearby: boolean; from: string }) {
   const url = '/di-san/' + encodeURIComponent(place.slug)
   const distance = nearby ? place.khoangCachM : undefined
-  return <article className="journey-result-card explore-card">
+  return <article className="journey-result-card explore-card" data-reveal>
+    <FavoriteButton loai="DI_SAN" id={place.diSanId} label={place.ten} className="fav-heart-overlay" />
     <Link to={url} state={{ fromExplore: from }} className="place-card" aria-labelledby={`explore-place-${place.diSanId}`}>
       <div className="place-cover explore-card-cover">
         <Cover slug={place.slug} path={place.anhBiaPath} alt="" />
         {place.loaiDiSan && <span className="explore-card-tag">{place.loaiDiSan}</span>}
       </div>
       <div className="explore-card-body">
-        <div className="explore-card-meta"><span><MapPin size={15} aria-hidden="true" /> {place.tinhThanh}</span>
-          {distance != null && <span className="badge"><LocateFixed size={14} aria-hidden="true" /> Cách bạn {distanceLabel(distance)}</span>}
+        <div className="explore-card-meta"><span><MapPin size={15} aria-hidden /> {place.tinhThanh}</span>
+          {distance != null && <span className="badge"><LocateFixed size={14} aria-hidden /> Cách bạn {distanceLabel(distance)}</span>}
         </div>
         <h3 id={`explore-place-${place.diSanId}`}>{place.ten}</h3>
         {place.tomTat && <p>{place.tomTat}</p>}
-        <span className="explore-card-read"><BookOpen size={15} aria-hidden="true" /> Đọc câu chuyện <ArrowUpRight size={16} aria-hidden="true" /></span>
+        <span className="explore-card-read"><BookOpen size={15} aria-hidden /> Đọc câu chuyện <ArrowRight size={16} aria-hidden /></span>
       </div>
     </Link>
     <Link className="journey-result-action explore-card-experiences" state={{ fromExplore: from }} to={url + '#trai-nghiem'}
       aria-label={'Xem mục trải nghiệm tại ' + place.ten}>
-      <Ticket size={16} aria-hidden="true" /> Trải nghiệm tại đây <ArrowRight size={15} aria-hidden="true" />
+      <Ticket size={16} aria-hidden /> Trải nghiệm tại đây <ArrowUpRight size={15} aria-hidden />
     </Link>
   </article>
 }
 
 export function ExplorePage() {
   const [params, setParams] = useSearchParams()
-  const filterHeading = useRef<HTMLHeadingElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
   const q = (params.get('q') ?? '').trim().slice(0, 100)
   const positive = (key: string, max = 2147483647) => {
     const value = Number(params.get(key))
@@ -73,41 +75,40 @@ export function ExplorePage() {
     setParams(qs({ q: nextQuery, tinhThanhId: nextCity, loaiDiSanId: nextType, trang: nextPage && nextPage > 1 ? nextPage : undefined }))
   }
   function goToFilters() {
-    filterHeading.current?.focus({ preventScroll: true })
-    filterHeading.current?.scrollIntoView({ block: 'start' })
+    searchInput.current?.focus({ preventScroll: true })
+    searchInput.current?.scrollIntoView({ block: 'start' })
   }
 
   return <div className="explore-page">
-    <header className={`explore-hero${featured ? ' explore-hero-featured' : ''}`}>
+    <header className={'explore-hero' + (featured ? ' explore-hero-featured' : '')}>
       <div className="explore-hero-copy">
-        <p className="explore-kicker"><Compass size={17} aria-hidden="true" /> THƯ MỤC DI SẢN</p>
+        <p className="explore-kicker"><Compass size={17} aria-hidden /> THƯ MỤC DI SẢN</p>
         <h1>Khám phá di sản</h1>
         <p>Từ phố cổ đến làng nghề, tìm một nơi để ghé thăm và đọc câu chuyện của nơi ấy.</p>
         <div className="explore-hero-actions">
-          <button type="button" className="button explore-hero-button" onClick={goToFilters}>Tìm điểm đến <ArrowDown size={16} aria-hidden="true" /></button>
-          <Link className="explore-hero-link" to="/trai-nghiem"><Ticket size={16} aria-hidden="true" /> Tìm trải nghiệm</Link>
+          <button type="button" className="button explore-hero-button" onClick={goToFilters}>Tìm điểm đến <ArrowDown size={16} aria-hidden /></button>
+          <Link className="explore-hero-link" to="/trai-nghiem"><Ticket size={16} aria-hidden /> Tìm trải nghiệm</Link>
         </div>
       </div>
       {featured && <figure className="explore-feature">
         <img src="/images/di-san/my-son-bcd.webp" alt="Cụm tháp B–C–D tại Thánh địa Mỹ Sơn" fetchPriority="high" />
+        <FavoriteButton loai="DI_SAN" id={featured.diSanId} label={featured.ten} className="fav-heart-overlay fav-heart-left" />
         <figcaption className="explore-feature-caption">
-          <div><p><MapPin size={14} aria-hidden="true" /> {featured.tinhThanh} <span aria-hidden="true">·</span> Gợi ý ghé thăm</p><h2>{featured.ten}</h2></div>
-          <Link className="explore-feature-link" to={'/di-san/' + featured.slug} state={{ fromExplore: backTo }} aria-label={'Khám phá ' + featured.ten}>
-            <ArrowUpRight size={21} aria-hidden="true" />
-          </Link>
+          <div><p><MapPin size={14} aria-hidden /> {featured.tinhThanh} · Gợi ý ghé thăm</p><h2>{featured.ten}</h2></div>
+          <Link className="explore-feature-link" to={'/di-san/' + featured.slug} state={{ fromExplore: backTo }} aria-label={'Khám phá ' + featured.ten}><ArrowRight size={21} aria-hidden /></Link>
         </figcaption>
         <a className="explore-photo-credit" href="/images/nguon-anh.html" target="_blank" rel="noreferrer" aria-label="Nguồn ảnh Mỹ Sơn (mở thẻ mới)">Nguồn ảnh</a>
       </figure>}
     </header>
 
     <section className="explore-search-panel" aria-labelledby="explore-filter-title">
-      <h2 ref={filterHeading} id="explore-filter-title" tabIndex={-1}><Search size={17} aria-hidden="true" /> Tìm điểm đến</h2>
+      <h2 id="explore-filter-title"><Search size={17} aria-hidden /> Tìm điểm đến</h2>
       <form key={filterKey} role="search" aria-label="Tìm di sản" className="explore-filters" onSubmit={e => {
         e.preventDefault()
         const fields = new FormData(e.currentTarget)
         update(String(fields.get('q') ?? '').trim(), Number(fields.get('province')) || undefined, Number(fields.get('type')) || undefined)
       }}>
-        <label>Tìm di sản<span className="explore-search-field"><Search size={17} aria-hidden="true" /><input name="q" type="search" maxLength={100} defaultValue={q} placeholder="Hội An, Mỹ Sơn…" /></span></label>
+        <label>Tìm di sản<span className="explore-search-field"><Search size={17} aria-hidden="true" /><input ref={searchInput} name="q" type="search" maxLength={100} defaultValue={q} placeholder="Hội An, Mỹ Sơn…" /></span></label>
         <label>Tỉnh, thành<select key={String(!!catalog.data)} name="province" defaultValue={city ?? ''}><option value="">Tất cả</option>{catalog.data?.tinhThanh.map(p => <option key={p.tinhThanhId} value={p.tinhThanhId}>{p.ten}</option>)}</select></label>
         <label>Loại di sản<select key={String(!!catalog.data)} name="type" defaultValue={type ?? ''}><option value="">Tất cả</option>{catalog.data?.loaiDiSan.map(p => <option key={p.loaiDiSanId} value={p.loaiDiSanId}>{p.ten}</option>)}</select></label>
         <button className="button primary"><Search size={16} aria-hidden="true" /> Tìm kiếm</button>
@@ -128,7 +129,7 @@ export function ExplorePage() {
 
     <section className="explore-directory" aria-labelledby="explore-results-title">
       <header className="explore-directory-header">
-        <div><p className="explore-kicker"><MapPin size={15} aria-hidden="true" /> ĐIỂM ĐẾN</p><h2 id="explore-results-title">{title}</h2></div>
+        <div><p className="explore-kicker"><MapPin size={15} aria-hidden /> ĐIỂM ĐẾN</p><h2 id="explore-results-title">{title}</h2></div>
         <div className="explore-directory-actions">
           <span className="explore-result-count" role="status">{nearby ? `${nearby.length} địa điểm trong ${radiusKm} km` : list.data && `${list.data.tong} địa điểm`}</span>
           {nearby ? <button type="button" className="button quiet" onClick={() => setNearby(null)}>Về danh mục</button>
@@ -137,7 +138,9 @@ export function ExplorePage() {
       </header>
       {!nearby && selected.length > 0 && <p className="explore-filter-summary">Đang lọc: {selected.join(' · ')}</p>}
       {!nearby && <LoadState {...list} retry={list.reload} />}
-      <div className="explore-cards">{places?.map(place => <ExploreCard key={place.diSanId} place={place} nearby={!!nearby} from={backTo} />)}</div>
+      <div className="explore-cards">
+        {places?.map(place => <ExploreCard key={place.diSanId} place={place} nearby={!!nearby} from={backTo} />)}
+      </div>
       {places?.length === 0 && <Empty title={nearby ? `Không có di sản trong phạm vi ${radiusKm} km.` : 'Chưa tìm thấy di sản phù hợp.'}>
         <p>{nearby ? 'Bạn có thể quay về danh mục để xem các điểm đến khác.' : 'Hãy thử tên khác hoặc mở rộng bộ lọc.'}</p>
       </Empty>}

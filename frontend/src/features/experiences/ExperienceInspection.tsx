@@ -18,7 +18,7 @@ function Attachment({base,path,title,video}:{base:string;path?:string;title:stri
   </details>
 }
 
-function PreviewFile({base,path,title,video}:{base:string;path:string;title:string;video?:boolean}) {
+export function PreviewFile({base,path,title,video}:{base:string;path:string;title:string;video?:boolean}) {
   const [state,setState]=useState<{url?:string;error?:string}>({})
   useEffect(()=>{
     if(path.startsWith('/images/')) return

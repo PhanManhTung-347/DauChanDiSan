@@ -54,13 +54,40 @@ public sealed record ContributionDto(
     int? DiSanId, int? TinhThanhId, int? LoaiDiSanId, string? DiaChi, decimal? ViDo, decimal? KinhDo,
     string? AnhPath, string? UrlNguon, string TrangThai, string? LyDo, int? NguoiDuyetId,
     DateTime? DuyetLucUtc, int? DiSanCongKhaiId, int? TuLieuId, DateTime TaoLucUtc, DateTime CapNhatLucUtc,
-    string? SlugDiSan)
+    string? SlugDiSan,
+    string? TenDiSan = null, string? TenTinhThanh = null, string? TenLoaiDiSan = null,
+    string? TenNguoiGui = null, bool TuLieuCongKhai = false, bool AnhTrongThuVien = false)
 {
+    // Keep the original seed marker in storage: the ranking view excludes these records.
+    public static (string Title, string Body) PublicationText(string title, string body, string? image) =>
+        (title, body, image) switch
+        {
+            ("[DEMO] Bổ sung ghi chép về bàn xoay ở Thanh Hà", "Đề xuất thêm ghi chép quan sát thao tác tạo hình và ảnh minh họa.", "/images/di-san/thanh-ha.webp") =>
+                ("Ghi chép về bàn xoay ở Thanh Hà", "Đề xuất bổ sung ghi chép và ảnh về thao tác tạo hình trên bàn xoay."),
+            ("[DEMO] Bổ sung ghi chép về nhà phố Hội An", "Gửi ghi chép mẫu về mái ngói và mặt tiền nhà phố.", "/images/di-san/hoi-an.webp") =>
+                ("Ghi chép về nhà phố Hội An", "Gửi ghi chép về mái ngói và mặt tiền nhà phố."),
+            _ => (title, body)
+        };
+
+    public ContributionDto ForDisplay()
+    {
+        var (title, body) = PublicationText(TieuDe, NoiDung, AnhPath);
+        return this with { TieuDe = title, NoiDung = body };
+    }
+
     // Only resolve a link while the target (or the newly published heritage) is publicly listed.
-    public static Expression<Func<DongGopDiSan, ContributionDto>> Projection(IQueryable<VwDiSanCongKhai> publicPlaces) => row =>
+    public static Expression<Func<DongGopDiSan, ContributionDto>> Projection(
+        IQueryable<VwDiSanCongKhai> publicPlaces, IQueryable<TinhThanh> provinces, IQueryable<LoaiDiSan> kinds,
+        IQueryable<NguoiDung> users, IQueryable<TuLieuDiSan> documents, IQueryable<MediaDiSan> media) => row =>
         new(row.DongGopId, row.NguoiDungId, row.Loai, row.TieuDe, row.NoiDung,
             row.DiSanId, row.TinhThanhId, row.LoaiDiSanId, row.DiaChi, row.ViDo, row.KinhDo,
             row.AnhPath, row.UrlNguon, row.TrangThai, row.LyDo, row.NguoiDuyetId, row.DuyetLucUtc,
             row.DiSanCongKhaiId, row.TuLieuId, row.TaoLucUtc, row.CapNhatLucUtc,
-            publicPlaces.Where(d => d.DiSanId == (row.DiSanCongKhaiId ?? row.DiSanId)).Select(d => d.Slug).FirstOrDefault());
+            publicPlaces.Where(d => d.DiSanId == (row.DiSanCongKhaiId ?? row.DiSanId)).Select(d => d.Slug).FirstOrDefault(),
+            publicPlaces.Where(d => d.DiSanId == (row.DiSanCongKhaiId ?? row.DiSanId)).Select(d => d.Ten).FirstOrDefault(),
+            row.TinhThanhId == null ? null : provinces.Where(p => p.TinhThanhId == row.TinhThanhId).Select(p => p.Ten).FirstOrDefault(),
+            row.LoaiDiSanId == null ? null : kinds.Where(k => k.LoaiDiSanId == row.LoaiDiSanId).Select(k => k.Ten).FirstOrDefault(),
+            users.Where(u => u.NguoiDungId == row.NguoiDungId).Select(u => u.HoTen).FirstOrDefault(),
+            row.TuLieuId != null && documents.Any(t => t.TuLieuId == row.TuLieuId && t.DiSanId == row.DiSanCongKhaiId && t.CongKhai),
+            row.AnhPath != null && media.Any(m => m.DiSanId == row.DiSanCongKhaiId && m.AnhPath == row.AnhPath));
 }

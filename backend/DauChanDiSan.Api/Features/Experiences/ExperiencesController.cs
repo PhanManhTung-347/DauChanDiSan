@@ -38,13 +38,31 @@ public sealed class ExperiencesController(DauChanDiSanDbContext db, CurrentUser 
         return Ok(new { traiNghiem = row, lich = slots, media });
     }
 
-    [HttpGet("{id:int}/danh-gia")]
-    public async Task<IActionResult> Reviews(int id, [FromQuery, Range(1, 5000)] int trang = 1, CancellationToken ct = default)
+    private IQueryable<DanhGiaTraiNghiem> VisibleReviews(int id) => db.DanhGiaTraiNghiems.AsNoTracking()
+        .Where(x => x.TraiNghiemId == id && x.CongKhai && x.TrangThaiYeuCau == "DA_THAM_GIA");
+
+    [HttpGet("{id:int}/danh-gia/tong-quan")]
+    public async Task<IActionResult> ReviewSummary(int id, CancellationToken ct)
     {
         await EnsurePublic(id, ct);
-        return Ok(await db.DanhGiaTraiNghiems.AsNoTracking().Where(x => x.TraiNghiemId == id && x.CongKhai)
-            .OrderByDescending(x => x.TaoLucUtc).ThenBy(x => x.NguoiDungId).Skip((trang - 1) * 20).Take(20)
-            .Select(x => new { x.SoSao, x.NoiDung, x.AnhPath, x.VideoPath, x.TaoLucUtc, tenNguoiViet = x.YeuCauThamGium.NguoiDung.HoTen })
+        var groups = await VisibleReviews(id).GroupBy(x => x.SoSao)
+            .Select(g => new { soSao = g.Key, soLuong = g.Count(), coMedia = g.Count(x => (x.AnhPath != null && !x.AnhPath.StartsWith("demo/")) || (x.VideoPath != null && !x.VideoPath.StartsWith("demo/"))) })
+            .ToListAsync(ct);
+        return Ok(groups);
+    }
+
+    [HttpGet("{id:int}/danh-gia")]
+    public async Task<IActionResult> Reviews(int id, [FromQuery, Range(1, 5000)] int trang = 1, CancellationToken ct = default,
+        [FromQuery, Range(1, 5)] int? sao = null, bool coMedia = false, bool cuNhat = false)
+    {
+        await EnsurePublic(id, ct);
+        var query = VisibleReviews(id);
+        if (sao.HasValue) query = query.Where(x => x.SoSao == sao);
+        if (coMedia) query = query.Where(x => (x.AnhPath != null && !x.AnhPath.StartsWith("demo/")) || (x.VideoPath != null && !x.VideoPath.StartsWith("demo/")));
+        var ordered = cuNhat ? query.OrderBy(x => x.TaoLucUtc) : query.OrderByDescending(x => x.TaoLucUtc);
+        return Ok(await ordered.ThenBy(x => x.NguoiDungId).Skip((trang - 1) * 20).Take(20)
+            .Select(x => new { x.SoSao, x.NoiDung, x.AnhPath, x.VideoPath, x.TaoLucUtc,
+                tenNguoiViet = x.YeuCauThamGium.NguoiDung.HoTen, x.YeuCauThamGium.NguoiDung.AnhDaiDienPath })
             .ToListAsync(ct));
     }
 
@@ -127,22 +145,49 @@ public sealed class BookingsController(DauChanDiSanDbContext db, SqlProcedures s
     }
 
     [HttpGet("toi")]
-    public Task<List<BookingDto>> Mine([Range(1, 5000)] int trang = 1, CancellationToken ct = default) =>
-        ReadBookings().Skip((trang - 1) * 30).Take(30).ToListAsync(ct);
+    public Task<List<BookingDto>> Mine(
+        [Range(1, 5000)] int trang = 1,
+        [OneOf("CHO_XAC_NHAN", "DA_XAC_NHAN", "DA_THAM_GIA", "TU_CHOI", "DA_HUY")] string? trangThai = null,
+        CancellationToken ct = default) =>
+        ReadBookings(status: trangThai).Skip((trang - 1) * 30).Take(30).ToListAsync(ct);
+
+    [HttpGet("toi/thong-ke")]
+    public Task<List<BookingCountDto>> MyCounts(CancellationToken ct) =>
+        db.YeuCauThamGia.AsNoTracking()
+            .Where(b => b.NguoiDungId == user.Id)
+            .GroupBy(b => b.TrangThai)
+            .Select(g => new BookingCountDto(g.Key, g.Count()))
+            .ToListAsync(ct);
 
     [HttpGet("{id:long}")]
     public async Task<BookingDto> Detail(long id, CancellationToken ct) =>
         await ReadBookings(id).SingleOrDefaultAsync(ct)
         ?? throw ApiFault.Missing("Không tìm thấy yêu cầu tham gia.");
 
-    private IQueryable<BookingDto> ReadBookings(long? id = null) =>
+    private IQueryable<BookingDto> ReadBookings(long? id = null, string? status = null) =>
         from b in db.YeuCauThamGia.AsNoTracking()
         join e in db.TraiNghiems on b.TraiNghiemId equals e.TraiNghiemId
-        where b.NguoiDungId == user.Id && (id == null || b.YeuCauId == id)
+        // Keep historical bookings even if a listing is withdrawn. Only surface currently public contact and media.
+        join listing in db.VwTraiNghiemCongKhais on e.TraiNghiemId equals listing.TraiNghiemId into listings
+        from published in listings.DefaultIfEmpty()
+        join place in db.VwDiSanCongKhais on e.DiSanId equals place.DiSanId into places
+        from heritage in places.DefaultIfEmpty()
+        where b.NguoiDungId == user.Id
+            && (id == null || b.YeuCauId == id)
+            && (status == null || b.TrangThai == status)
         orderby b.YeuCauId descending
-        select new BookingDto(b.YeuCauId, b.TraiNghiemId, e.Ten, b.LichTraiNghiemId,
+        select new BookingDto(
+            b.YeuCauId, b.TraiNghiemId, e.Ten, b.LichTraiNghiemId,
             b.LichTraiNghiem.BatDauUtc, b.SoNguoi, b.DonGiaDuKien, b.TrangThai, b.GhiChu, b.TaoLucUtc,
-            b.TrangThai == "DA_THAM_GIA" && db.VwTraiNghiemCongKhais.Any(x => x.TraiNghiemId == e.TraiNghiemId) ? e.Slug : null);
+            b.TrangThai == "DA_THAM_GIA" ? published!.Slug : null,
+            b.LichTraiNghiem.KetThucUtc, (short?)published!.ThoiLuongPhut, published.DiaDiemTapTrung,
+            published.TenDoiTac, published.DienThoai, heritage!.Ten, heritage.TinhThanh,
+            published.Slug, published.AnhBiaPath, heritage.Slug, heritage.AnhBiaPath,
+            b.XuLyLucUtc,
+            db.DanhGiaTraiNghiems
+                .Where(r => r.TraiNghiemId == b.TraiNghiemId && r.NguoiDungId == user.Id)
+                .Select(r => (byte?)r.SoSao)
+                .FirstOrDefault());
 
     [HttpPut("{id:long}/trang-thai")]
     public async Task<IActionResult> Status(long id, BookingStatusInput input, CancellationToken ct)

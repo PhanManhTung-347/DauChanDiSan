@@ -8,6 +8,15 @@ namespace DauChanDiSan.Api.Features.Discovery;
 [ApiController, Route("api/quan-tri"), Authorize(Roles = Roles.Admin)]
 public sealed class OperationsController(SqlProcedures sql) : ControllerBase
 {
+    [HttpGet("trang-thai")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> StatusCounts(CancellationToken ct) => Ok(await sql.QueryAsync("""
+        SELECT N'di-san' AS Nhom, TrangThai, COUNT(*) AS SoLuong FROM dbo.DiSan GROUP BY TrangThai
+        UNION ALL SELECT N'trai-nghiem', TrangThai, COUNT(*) FROM dbo.TraiNghiem GROUP BY TrangThai
+        UNION ALL SELECT N'nhiem-vu', CASE WHEN CongKhai=1 THEN 'CONG_KHAI' ELSE 'AN' END, COUNT(*) FROM dbo.NhiemVu GROUP BY CongKhai
+        UNION ALL SELECT N'doi-tac', TrangThai, COUNT(*) FROM dbo.DonDangKyDoiTac GROUP BY TrangThai;
+        """, ct));
+
     [HttpGet("thong-ke")]
     public async Task<IActionResult> Overview(DateOnly tu, DateOnly den, CancellationToken ct)
     {
@@ -47,8 +56,9 @@ public sealed class OperationsController(SqlProcedures sql) : ControllerBase
 
     [HttpGet("dich-vu")]
     public async Task<IActionResult> Services(CancellationToken ct) => Ok(await sql.QueryAsync("""
-        SELECT DichVuId,TinhThanhId,Ten,Slug,Loai,DiaChi,KhuVuc,MoTa,ViDo,KinhDo,SucChuaPhong,TrangThai
-        FROM dbo.DichVuDuLich ORDER BY Ten,DichVuId;
+        SELECT DichVuId,TinhThanhId,Ten,Slug,Loai,DiaChi,KhuVuc,MoTa,ViDo,KinhDo,SucChuaPhong,TrangThai,
+            (SELECT TOP(1) AnhPath FROM dbo.DichVuHinhAnh a WHERE a.DichVuId=d.DichVuId AND a.HoatDong=1 ORDER BY ThuTu,AnhId) AS AnhBiaPath
+        FROM dbo.DichVuDuLich d ORDER BY Ten,DichVuId;
         """, ct));
 
     [HttpPost("dich-vu"), HttpPut("dich-vu/{id:int}")]

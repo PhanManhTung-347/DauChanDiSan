@@ -21,6 +21,14 @@ public sealed record ExperienceInput([Range(1, int.MaxValue)] int DiSanId,
 public sealed record SlotInput(DateTimeOffset BatDauUtc, DateTimeOffset KetThucUtc,
     [Range(1, 500)] short SucChua, [Required, OneOf("MO", "DONG", "HUY")] string TrangThai);
 
+public sealed record BookingCountDto(string TrangThai, int SoLuong);
+
 public sealed record BookingDto(long YeuCauId, int TraiNghiemId, string TenTraiNghiem,
     int LichTraiNghiemId, DateTime BatDauUtc, short SoNguoi, decimal? DonGiaDuKien, string TrangThai,
-    string? GhiChu, DateTime TaoLucUtc, string? SlugDanhGia);
+    string? GhiChu, DateTime TaoLucUtc, string? SlugDanhGia,
+    DateTime? KetThucUtc = null, short? ThoiLuongPhut = null, string? DiaDiemTapTrung = null,
+    string? TenDoiTac = null, string? DienThoaiDoiTac = null,
+    string? TenDiSan = null, string? TenTinhThanh = null,
+    string? SlugTraiNghiem = null,
+    string? AnhBiaPath = null, string? SlugDiSan = null, string? AnhDiSanPath = null,
+    DateTime? XuLyLucUtc = null, byte? SoSaoDanhGia = null);

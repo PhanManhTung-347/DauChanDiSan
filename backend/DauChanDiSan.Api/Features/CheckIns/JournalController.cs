@@ -11,10 +11,12 @@ namespace DauChanDiSan.Api.Features.CheckIns;
 
 public sealed record JournalInput([Required, StringLength(160)] string TieuDe,
     [Required, StringLength(16000)] string NoiDung, DateOnly NgayGhi, long? CheckInId,
-    [StringLength(450)] string? AnhBiaPath, [StringLength(450)] string? VideoPath);
+    [StringLength(450)] string? AnhBiaPath, [StringLength(450)] string? VideoPath,
+    long? DiemHanhTrinhId = null, List<string>? AnhMoiPaths = null);
 public sealed record JournalEditInput([Required, StringLength(160)] string TieuDe,
     [Required, StringLength(16000)] string NoiDung, DateOnly NgayGhi,
-    [StringLength(450)] string? AnhBiaPath, [StringLength(450)] string? VideoPath);
+    [StringLength(450)] string? AnhBiaPath, [StringLength(450)] string? VideoPath,
+    List<string>? AnhMoiPaths = null);
 public sealed record JournalVisibility(bool CongKhai);
 
 [ApiController, Route("api/so-tay"), Authorize(Policy = Roles.Account)]
@@ -27,7 +29,15 @@ public sealed class JournalController(DauChanDiSanDbContext db, SqlProcedures sq
             throw ApiFault.Missing("Không tìm thấy hành trình.");
         return Ok(await db.NhatKyHanhTrinhs.AsNoTracking().Where(x => x.HanhTrinhId == tripId)
             .OrderByDescending(x => x.NgayGhi).ThenByDescending(x => x.NhatKyId)
-            .Select(x => new { x.NhatKyId, x.TieuDe, x.NgayGhi, x.AnhBiaPath, x.CongKhai, MaChiaSe = x.CongKhai ? (Guid?)x.MaChiaSe : null }).ToListAsync(ct));
+            .Select(x => new
+            {
+                x.NhatKyId, x.HanhTrinhId, x.DiemHanhTrinhId, x.CheckInId, x.TieuDe, x.NgayGhi,
+                x.AnhBiaPath, x.VideoPath, x.CongKhai, x.TaoLucUtc,
+                MaChiaSe = x.CongKhai ? (Guid?)x.MaChiaSe : null,
+                AnhPaths = x.MediaNhatKies
+                    .Where(m => m.AnhPath != null && m.AnhPath != "" && !m.AnhPath.StartsWith("demo/"))
+                    .OrderBy(m => m.ThuTu).Select(m => m.AnhPath!).ToList()
+            }).ToListAsync(ct));
     }
 
     [HttpGet("{id:long}")]
@@ -43,25 +53,98 @@ public sealed class JournalController(DauChanDiSanDbContext db, SqlProcedures sq
     public async Task<IActionResult> Create(long tripId, JournalInput input, CancellationToken ct)
     {
         if (input.NgayGhi == default) throw ApiFault.Invalid("Cần ngày ghi nhật ký.");
+        if (input.CheckInId is <= 0) throw ApiFault.Invalid("Check-in không hợp lệ.");
+        if (input.DiemHanhTrinhId is <= 0) throw ApiFault.Invalid("Điểm dừng không hợp lệ.");
+        if (!await db.HanhTrinhs.AsNoTracking().AnyAsync(x => x.HanhTrinhId == tripId && x.NguoiDungId == user.Id, ct))
+            throw ApiFault.Missing("Không tìm thấy hành trình.");
+        if (input.DiemHanhTrinhId is long stopId)
+        {
+            var stop = await db.DiemHanhTrinhs.AsNoTracking()
+                .Where(x => x.DiemHanhTrinhId == stopId && x.HanhTrinhId == tripId && x.HanhTrinh.NguoiDungId == user.Id)
+                .Select(x => new { x.DiemHanhTrinhId, x.DiSanId })
+                .SingleOrDefaultAsync(ct)
+                ?? throw ApiFault.Invalid("Điểm dừng không thuộc hành trình này.");
+            if (input.CheckInId is long checkInId && stop.DiSanId is int diSanId)
+            {
+                var checkInMatches = await db.CheckInDiSans.AsNoTracking()
+                    .AnyAsync(x => x.CheckInId == checkInId && x.NguoiDungId == user.Id && x.DiSanId == diSanId, ct);
+                if (!checkInMatches)
+                    throw ApiFault.Invalid("Check-in không khớp với điểm dừng này.");
+            }
+        }
         MediaValidation.RequireOwner(user.Id, input.AnhBiaPath, input.VideoPath);
+        MediaValidation.RequireKind(input.AnhBiaPath, input.VideoPath);
+        var photos = NewPhotos(input.AnhMoiPaths, input.AnhBiaPath);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var result = (await sql.RunAsync("dbo.usp_TaoNhatKy", ct, ("NguoiDungId", user.Id),
             ("HanhTrinhId", tripId), ("TieuDe", input.TieuDe.Trim()), ("NoiDung", input.NoiDung.Trim()),
             ("NgayGhi", input.NgayGhi), ("CheckInId", input.CheckInId), ("AnhBiaPath", input.AnhBiaPath),
-            ("VideoPath", input.VideoPath))).Single();
-        return CreatedAtAction(nameof(Detail), new { id = result["NhatKyId"] }, result);
+            ("VideoPath", input.VideoPath), ("DiemHanhTrinhId", input.DiemHanhTrinhId))).Single();
+        var id = (long)result["NhatKyId"]!;
+        if (photos.Count > 0)
+        {
+            AppendPhotos(id, photos, 0);
+            await db.SaveChangesAsync(ct);
+        }
+        await tx.CommitAsync(ct);
+        return CreatedAtAction(nameof(Detail), new { id }, result);
     }
 
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Edit(long id, JournalEditInput input, CancellationToken ct)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var row = await Owned(id, ct);
         if (input.NgayGhi == default) throw ApiFault.Invalid("Cần ngày ghi nhật ký.");
-        if (input.AnhBiaPath != row.AnhBiaPath) MediaValidation.RequireOwner(user.Id, input.AnhBiaPath);
-        if (input.VideoPath != row.VideoPath) MediaValidation.RequireOwner(user.Id, input.VideoPath);
+        // Appending photos should not clear omitted media. Legacy edits can still explicitly clear it.
+        var appending = input.AnhMoiPaths is not null;
+        var cover = input.AnhBiaPath ?? (appending ? row.AnhBiaPath : null);
+        var video = input.VideoPath ?? (appending ? row.VideoPath : null);
+        var changedCover = cover != row.AnhBiaPath ? cover : null;
+        var changedVideo = video != row.VideoPath ? video : null;
+        MediaValidation.RequireOwner(user.Id, changedCover, changedVideo);
+        MediaValidation.RequireKind(changedCover, changedVideo);
+        var photos = NewPhotos(input.AnhMoiPaths, cover);
+        if (photos.Count > 0)
+        {
+            // Lock the journal's media range until save, including gaps and video-only rows.
+            var existing = await db.MediaNhatKies.FromSqlInterpolated($"""
+                    SELECT * FROM dbo.MediaNhatKy WITH (UPDLOCK, HOLDLOCK) WHERE NhatKyId = {id}
+                    """)
+                .Select(m => new { m.AnhPath, m.ThuTu }).ToListAsync(ct);
+            var known = existing.Select(m => m.AnhPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            photos.RemoveAll(path => known.Contains(path));
+            AppendPhotos(id, photos, existing.Max(m => (short?)m.ThuTu) ?? 0);
+        }
         (row.TieuDe, row.NoiDung, row.NgayGhi, row.AnhBiaPath, row.VideoPath) =
-            (input.TieuDe.Trim(), input.NoiDung.Trim(), input.NgayGhi, input.AnhBiaPath, input.VideoPath);
+            (input.TieuDe.Trim(), input.NoiDung.Trim(), input.NgayGhi, cover, video);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return NoContent();
+    }
+
+    private List<string> NewPhotos(List<string>? paths, string? cover)
+    {
+        if (paths is null) return [];
+        if (paths.Count > 10) throw ApiFault.Invalid("Chỉ được thêm tối đa 10 ảnh mỗi lần lưu.");
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (cover is not null) seen.Add(cover);
+        var photos = new List<string>();
+        foreach (var path in paths)
+        {
+            MediaValidation.RequireOne(path, null);
+            MediaValidation.RequireOwner(user.Id, path);
+            if (seen.Add(path)) photos.Add(path);
+        }
+        return photos;
+    }
+
+    private void AppendPhotos(long id, List<string> photos, short lastOrder)
+    {
+        if (lastOrder + photos.Count > short.MaxValue)
+            throw ApiFault.Invalid("Nhật ký đã hết chỗ để thêm ảnh.");
+        foreach (var path in photos)
+            db.MediaNhatKies.Add(new MediaNhatKy { NhatKyId = id, AnhPath = path, ThuTu = ++lastOrder });
     }
 
     [HttpDelete("{id:long}")]

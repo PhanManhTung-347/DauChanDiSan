@@ -30,6 +30,8 @@
 .journey-visit-facts dt, .journey-cost { color: var(--muted); font-size: .85rem; }
 .journey-visit-facts dd { margin: 0; font-weight: 600; }
 .journey-hero-cta { margin-top: 14px; }
+#tu-lieu .record[aria-current=location] { scroll-margin-top: 90px; background: #fcf3e1; border-left: 3px solid var(--wine); padding-inline: 1rem; }
+#tu-lieu .record p { white-space: pre-line; overflow-wrap: anywhere; }
 .journey-experiences { scroll-margin-top: 16px; }
 .journey-experiences .section-heading { align-items: center; }
 .journey-experiences .place-cover > .cover-fallback { min-height: 0; }

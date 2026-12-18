@@ -6,7 +6,11 @@ namespace DauChanDiSan.Api.Features.Trips.DTOs;
 public sealed record TripPoint([Range(1, 90)] int Ngay, [Range(1, 100)] short ThuTu,
     int? DiSanId, int? TraiNghiemId, TimeOnly? Gio, [StringLength(500)] string? GhiChu,
     int? DichVuId = null, decimal? DonGiaVnd = null, int? SoLuongTinhGia = null,
-    [StringLength(16)] string? DonViTinhGia = null);
+    [StringLength(16)] string? DonViTinhGia = null, long? DiemHanhTrinhId = null);
+public sealed record TripStatusInput([Required, MinLength(8), MaxLength(8)] byte[] PhienBan,
+    [Required, OneOf("LEN_KE_HOACH", "DANG_DI", "HOAN_THANH", "DA_HUY")] string TrangThai);
+public sealed record TripProgressInput([Required, MinLength(8), MaxLength(8)] byte[] PhienBan,
+    [Required, OneOf("DA_DI", "BO_QUA", "CHUA_DEN", "XAC_THUC")] string TrangThai, long? CheckInId = null);
 public sealed record TripCreateInput([Required, StringLength(160)] string TieuDe,
     DateOnly NgayBatDau, DateOnly NgayKetThuc, [StringLength(1000)] string? MoTa,
     long? TinNhanAiId, [MaxLength(300)] List<TripPoint>? Diem);

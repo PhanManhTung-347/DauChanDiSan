@@ -13,7 +13,7 @@ public sealed record QuizAttempt([Required, MinLength(1), MaxLength(100)] QuizAn
 [ApiController, Route("api/di-san/{id:int}/bai-kiem-tra")]
 public sealed class HeritageLearningController(DauChanDiSanDbContext db, SqlProcedures sql, CurrentUser user) : ControllerBase
 {
-    private const int Points = 30;
+    private const int Points = 10;
     private sealed record ReadingQuiz(int Id, string? Badge, bool HasPoints, bool HasBadge, int Progress);
 
     [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -72,7 +72,9 @@ public sealed class HeritageLearningController(DauChanDiSanDbContext db, SqlProc
                 INSERT dbo.DiemDiSan(NguoiDungId,DiSanId,Diem)
                 SELECT @User,@Id,@Points WHERE NOT EXISTS(
                     SELECT 1 FROM dbo.DiemDiSan WITH (UPDLOCK,HOLDLOCK) WHERE NguoiDungId=@User AND DiSanId=@Id);
-                SELECT @@ROWCOUNT AS Added;
+                SELECT CASE WHEN @@ROWCOUNT=1 AND EXISTS (SELECT 1 FROM dbo.vw_MinhChung
+                    WHERE NguoiDungId=@User AND Loai='KIEN_THUC' AND DiSanId=@Id AND ThuHoiLucUtc IS NULL)
+                    THEN 1 ELSE 0 END AS Added;
                 """, ct, ("User", user.Id), ("Id", id), ("Points", Points));
             if (result.Single()["Added"] is 1) points = Points;
         }

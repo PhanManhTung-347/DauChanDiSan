@@ -34,8 +34,15 @@ public sealed class MediaController(MediaStorage storage, DauChanDiSanDbContext 
     }
 
     private async Task<bool> IsAwaitingReview(string path, CancellationToken ct) =>
-        user.CanReviewHeritage && await db.DongGopDiSans.AnyAsync(x => x.TrangThai == "CHO_DUYET"
-            && EF.Functions.Collate(x.AnhPath!, "Latin1_General_100_BIN2") == path, ct);
+        user.CanReviewHeritage && (
+            await db.DongGopDiSans.AnyAsync(x => x.TrangThai == "CHO_DUYET"
+                && EF.Functions.Collate(x.AnhPath!, "Latin1_General_100_BIN2") == path, ct)
+            || await db.DiSans.AnyAsync(x => EF.Functions.Collate(x.AnhBiaPath!, "Latin1_General_100_BIN2") == path
+                || EF.Functions.Collate(x.VideoPath!, "Latin1_General_100_BIN2") == path, ct)
+            || await db.MediaDiSans.AnyAsync(x => EF.Functions.Collate(x.AnhPath!, "Latin1_General_100_BIN2") == path
+                || EF.Functions.Collate(x.VideoPath!, "Latin1_General_100_BIN2") == path, ct)
+            || await db.DanhGiaDiSans.AnyAsync(x => EF.Functions.Collate(x.AnhPath!, "Latin1_General_100_BIN2") == path
+                || EF.Functions.Collate(x.VideoPath!, "Latin1_General_100_BIN2") == path, ct));
 
     private async Task<bool> IsPublic(string path, CancellationToken ct) =>
         await db.NguoiDungs.AnyAsync(x => x.HoatDong && EF.Functions.Collate(x.AnhDaiDienPath!, "Latin1_General_100_BIN2") == path, ct)

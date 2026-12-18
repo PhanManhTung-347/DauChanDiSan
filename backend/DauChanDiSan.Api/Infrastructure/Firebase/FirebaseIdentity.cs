@@ -15,7 +15,12 @@ using Microsoft.Extensions.Options;
 
 namespace DauChanDiSan.Api.Infrastructure.Firebase;
 
-public sealed class FirebaseIdentity(IConfiguration config)
+public interface IAccountProvisioner
+{
+    Task<string> CreateUnverifiedAsync(string email, string name, CancellationToken ct);
+}
+
+public sealed class FirebaseIdentity(IConfiguration config) : IAccountProvisioner
 {
     private readonly SemaphoreSlim gate = new(1);
     private FirebaseAuth? auth;
@@ -43,6 +48,17 @@ public sealed class FirebaseIdentity(IConfiguration config)
     }
     public async Task<FirebaseToken> VerifyAsync(string idToken, CancellationToken ct) =>
         await (await GetAuthAsync(ct)).VerifyIdTokenAsync(idToken, checkRevoked: true, cancellationToken: ct);
+
+    public async Task<string> CreateUnverifiedAsync(string email, string name, CancellationToken ct)
+    {
+        // Only the mailbox owner can set a usable password through the normal Firebase reset flow.
+        var record = await (await GetAuthAsync(ct)).CreateUserAsync(new UserRecordArgs
+        {
+            Email = email, DisplayName = name, EmailVerified = false,
+            Password = Convert.ToBase64String(RandomNumberGenerator.GetBytes(36)) + "!aA8"
+        }, ct);
+        return record.Uid;
+    }
 
     public async Task CreateVerifiedAsync(string email, string name, string password, CancellationToken ct) =>
         await (await GetAuthAsync(ct)).CreateUserAsync(new UserRecordArgs

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AlertCircle, ArrowRight, Compass, ImageOff, LoaderCircle, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { FavoriteButton } from '../features/favorites/FavoriteButton'
 import { mediaUrl, privateMedia } from './api'
 import type { Gallery } from './types'
 
@@ -76,14 +77,19 @@ export function ProtectedPhoto({ path, alt, onReady }: { path: string; alt: stri
   return loaded?.path === path && failed !== path ? <img className="review-photo" src={loaded.url} alt={alt} onLoad={onReady} onError={() => setFailed(path)} /> : failed === path
     ? <div className="load-state"><ImageOff size={18} /> Ảnh chưa khả dụng</div> : <div className="load-state">Đang tải ảnh…</div>
 }
-export function PlaceCard({ slug, ten, tinhThanh, tomTat, loaiDiSan, anhBiaPath, fromExplore, reason }: {
-  slug: string; ten: string; tinhThanh?: string; tomTat?: string; loaiDiSan?: string; anhBiaPath?: string; fromExplore?:string; reason?:string
+export function PlaceCard({ diSanId, slug, ten, tinhThanh, tomTat, loaiDiSan, anhBiaPath, fromExplore, reason }: {
+  diSanId?: number; slug: string; ten: string; tinhThanh?: string; tomTat?: string; loaiDiSan?: string; anhBiaPath?: string; fromExplore?:string; reason?:string
 }) {
-  return <Link className="place-card" to={'/di-san/' + slug} state={fromExplore ? {fromExplore} : undefined}>
+  const card = <Link className="place-card" to={'/di-san/' + slug} state={fromExplore ? {fromExplore} : undefined}>
     <div className="place-cover"><Cover slug={slug} path={anhBiaPath} alt={ten} /></div>
     <div className="place-body"><span className="place-location"><MapPin size={14} />{tinhThanh ?? 'Di sản Việt Nam'}</span>
       <h3>{ten}</h3><p>{tomTat ?? loaiDiSan ?? 'Ghé thăm và đọc thêm câu chuyện về địa điểm.'}</p>
       {reason && <small className="place-reason">Vì sao gợi ý: {reason}</small>}
       <span className="place-link">Đọc câu chuyện <ArrowRight size={16} /></span></div>
   </Link>
+  if (diSanId == null) return card
+  return <div className="fav-card-host">
+    {card}
+    <FavoriteButton loai="DI_SAN" id={diSanId} label={ten} className="fav-heart-overlay" />
+  </div>
 }

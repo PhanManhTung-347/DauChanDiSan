@@ -6,6 +6,7 @@ import { useResource } from '../../shared/hooks'
 import { contributionCountsPath, contributionStatuses, type ContributionCount } from '../discovery/contributionStatus'
 import { contributionSnapshot, dailySeries, displayDay, isCount, periods, previousRange, rangeError, reportRange, validRows, type NamedCount, type Period, type Report, type ReportRange } from './adminOverviewData'
 import { VisitTrend } from './VisitTrend'
+import type { StateCount } from './AdminList'
 import { AiActivityChart } from './AiActivityChart'
 import './admin-overview.css'
 
@@ -84,13 +85,22 @@ export function AdminOverview() {
   const known=contributionStatuses.map(([key,label],i)=>({key,label,count:counts?.get(key)??0,color:[palette[2],palette[3],palette[4],palette[1]][i]}))
   const moderationTotal=counts ? [...counts.values()].reduce((s,n)=>s+n,0) : undefined
   function apply(next:Period|ReportRange) { const q=new URLSearchParams(params); for(const key of ['tu','den','days']) q.delete(key); if(typeof next==='number') q.set('days',String(next)); else {q.set('tu',next.tu);q.set('den',next.den)}setParams(q,{preventScrollReset:true}) }
-  function refresh(){report.reload();if(compare&&before)prior.reload();contributions.reload()}
+  const states=useResource<StateCount[]>('/quan-tri/trang-thai')
+  const waitingCount=(group:string)=>states.data ? states.data.find(x=>x.nhom===group && x.trangThai==='CHO_DUYET')?.soLuong ?? 0 : undefined
+  function refresh(){report.reload();if(compare&&before)prior.reload();contributions.reload();states.reload()}
   const waiting=report.loading?'Đang tải báo cáo…':'Số liệu chưa khả dụng.'
   const incomplete=!!report.data && (!days || !validRows(bookings)||!validRows(visits)||![totals?.taiKhoan,totals?.diSan,totals?.doiTac,totals?.luotHoi,totals?.daLuu].every(isCount))
   return <section className="analytics-dashboard" aria-label="Dashboard phân tích hoạt động">
-    <div className="da-heading"><div><span className="da-edition"><Compass size={13}/> DẤU CHÂN DI SẢN <i/> ANALYTICS</span><h1>Dashboard du lịch</h1></div><div className="da-system" aria-label="Quy mô hệ thống hiện tại">{[
+    <div className="da-heading"><div><span className="da-edition"><Compass size={13}/> DẤU CHÂN DI SẢN <i/> TỔNG QUAN</span><h1>Bảng điều hành</h1></div><div className="da-system" aria-label="Quy mô hệ thống hiện tại">{[
       {text:'Tài khoản',value:totals?.taiKhoan,to:'/quan-tri/tai-khoan',Icon:UsersRound}, {text:'Di sản công khai',value:totals?.diSan,to:'/quan-tri/noi-dung',Icon:Landmark}, {text:'Đối tác hoạt động',value:totals?.doiTac,to:'/quan-tri/don-vi',Icon:Handshake}
     ].map(({text,value,to,Icon})=><Link key={to} to={to} title={`${text} hiện tại`}><span><Icon size={14}/>{text}</span><strong>{num(value)}</strong></Link>)}</div></div>
+    <nav className="adm-inbox" aria-label="Chờ duyệt hiện tại">
+      <strong><Inbox size={18}/>Chờ duyệt</strong>
+      <Link to={queueLink('CHO_DUYET')}>Đóng góp <b>{num(pending)}</b><ArrowRight size={15}/></Link>
+      <Link to="/quan-tri/doi-tac?trangThai=CHO_DUYET">Hồ sơ đối tác <b>{num(waitingCount('doi-tac'))}</b><ArrowRight size={15}/></Link>
+      <Link to="/quan-tri/noi-dung?loai=trai-nghiem&trangThai=CHO_DUYET">Trải nghiệm <b>{num(waitingCount('trai-nghiem'))}</b><ArrowRight size={15}/></Link>
+    </nav>
+    {states.error && <Notice retry={states.reload}>{states.error}</Notice>}
     <div className="da-toolbar"><div className="da-date-caption"><CalendarDays size={16}/><strong>{fmtRange(range)}</strong><span>UTC+7</span></div><div className="da-toolbar-right"><RangePicker range={range} active={custom&&!invalid?undefined:period} apply={apply}/><button className="da-refresh" onClick={refresh} title="Làm mới số liệu" aria-label="Làm mới số liệu"><RefreshCw size={16}/></button></div></div>
     {invalid && <div className="da-notice" role="alert"><CircleAlert size={16}/><span>{invalid} Đang hiển thị kỳ {period} ngày.</span><button onClick={()=>apply(period)}>Đặt lại</button></div>}
     {(report.loading || report.error || incomplete) && <Notice retry={report.loading?undefined:report.reload}>{report.error??(incomplete?'Một số chỉ số chưa khả dụng.':'Đang tải báo cáo…')}</Notice>}

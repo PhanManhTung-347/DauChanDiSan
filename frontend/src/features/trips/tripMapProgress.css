@@ -1,0 +1,71 @@
+.tp-map-section .tp-map-canvas[hidden],
+.tp-map-toolbar .tp-ghost-btn[hidden] { display: none; }
+
+.tp-summary-section .tp-map-canvas.is-compact { height: 355px; }
+
+.tp-map-legend i.tp-progress-path {
+  width: 20px;
+  height: 0;
+  border-top: 2px dashed var(--tp-wine, #8e2538);
+  border-radius: 0;
+  vertical-align: middle;
+}
+
+.tp-progress-overlay .leaflet-popup-content { margin: 16px 17px 13px; }
+.tp-progress-popup {
+  width: min(238px, calc(100vw - 116px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  font: 400 12px/1.45 'Be Vietnam Pro', sans-serif;
+  color: var(--tp-muted, #67594d);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tp-progress-heading, .tp-progress-status, .tp-progress-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tp-progress-heading { padding-right: 7px; gap: 10px; }
+.tp-progress-heading strong { font-size: 14px; color: var(--tp-ink, #302922); }
+.tp-progress-cover {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f3ecdf;
+}
+.tp-progress-cover img, .tp-progress-cover .cover-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tp-progress-cover svg { width: 28px; }
+.tp-progress-status { margin-top: 3px; font-weight: 600; }
+.tp-progress-status i { width: 9px; height: 9px; border-radius: 50%; }
+.tp-progress-actions { flex-wrap: wrap; padding-block: 4px; }
+.tp-progress-popup .tp-progress-actions :is(a, button) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 35px;
+  padding: 6px 10px;
+  border: 1px solid var(--tp-line, #ded2bd);
+  border-radius: 7px;
+  background: var(--tp-paper, #fffdf7);
+  color: var(--tp-wine, #8e2538);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tp-progress-actions a[href^='/check-in?'] {
+  background: var(--tp-wine, #8e2538);
+  border-color: transparent;
+  color: white;
+}
+.tp-progress-popup .tp-progress-actions :is(a, button):hover { text-decoration: underline; }

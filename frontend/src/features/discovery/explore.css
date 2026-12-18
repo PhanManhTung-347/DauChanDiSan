@@ -72,6 +72,7 @@
 .explore-filter-summary { margin: 0 0 .75rem; color: var(--explore-muted); font-size: .85rem; }
 .explore-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.8rem, 1.8vw, 1.35rem); }
 .explore-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
