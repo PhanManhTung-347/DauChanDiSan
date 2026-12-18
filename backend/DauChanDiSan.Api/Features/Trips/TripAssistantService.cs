@@ -31,7 +31,7 @@ public sealed partial class TripAssistantService(
         var points = new List<TripPoint>();
         var sources = new List<AssistantReference>();
         string answer;
-        var schedule = new ProposalSchedule(input.NgayKhoiHanh, PlanRequest.Duration(words, input.SoNgay), null, null);
+        var schedule = new ProposalSchedule(input.NgayKhoiHanh, PlanRequest.Duration(words, input.SoNgay ?? 1), null, null);
         if (Regex.IsMatch(words, @"\b(doi|thay|bo|xoa|sua|chinh|chuyen|doi lai|loai bo)\b") &&
             (intent == "SUA_HANH_TRINH" || words.Contains(" ngay ") || words.Contains(" lich ")))
         {

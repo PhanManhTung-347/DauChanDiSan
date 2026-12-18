@@ -14,12 +14,13 @@ Dùng SQL Server 2022 hoặc mới hơn, .NET SDK 10, Node.js 24 và Python 3.11
 
    | Trạng thái `DauChanDiSan` | Hành vi mặc định (`0`) |
    | --- | --- |
-   | Chưa tồn tại | Tạo database, cấu trúc và dữ liệu mẫu, sau đó áp dụng bản 1.5.0. |
+   | Chưa tồn tại | Tạo database, cấu trúc và dữ liệu mẫu, sau đó nâng cấp tới 1.6.0. |
    | Bản 1.4.0 đầy đủ danh bạ dịch vụ (bao gồm các bản Git `b992b24` và `d43e753`) | Nâng cấp trong một giao dịch, không tạo lại tài khoản và hành trình gốc. Bổ sung tính năng, chuẩn hóa nhãn mẫu, điền giá vé còn trống và thêm bảng xếp hạng minh họa riêng. |
-   | Đã ở 1.5.0 | Thông báo đã cập nhật, không chạy lại phần nâng cấp. |
+   | Đã ở 1.5.0 | Nâng lên 1.6.0: chỉ bổ sung 5 bảng `AiFAQ`, `AiNguonAn`, `AiPhanHoi`, `AiThongKe`, `AiLuotHoi` cùng ràng buộc và chỉ mục. Giữ nguyên dữ liệu và hội thoại cũ. |
+   | Đã ở 1.6.0 | Kiểm tra cấu trúc, không chạy lại phần nâng cấp. |
    | Cấu trúc gốc không được hỗ trợ hoặc phiên bản lạ | Dừng và báo lỗi. Kiểm tra lỗi đầu tiên, không bật reset để xử lý lỗi nâng cấp. |
 
-   Kiểm tra kết quả bằng `SELECT * FROM DauChanDiSan.dbo.PhienBanCSDL ORDER BY CaiDatLucUtc DESC;`. Mốc `1.5.0` chỉ được ghi khi bước nâng cấp thành công. Nếu dùng dòng lệnh, chạy `sqlcmd -S localhost -E -b -I -f 65001 -i DauChanDiSan.sql` từ thư mục dự án để dừng khi gặp lỗi.
+   Kiểm tra kết quả bằng `SELECT * FROM DauChanDiSan.dbo.PhienBanCSDL ORDER BY CaiDatLucUtc DESC;`. Mốc `1.6.0` chỉ được ghi khi bước nâng cấp thành công. Nếu dùng dòng lệnh, chạy `sqlcmd -S localhost -E -b -I -f 65001 -i DauChanDiSan.sql` từ thư mục dự án để dừng khi gặp lỗi.
 
    **Chỉ khi muốn xóa và cài lại:** đổi `@ResetDatabase` thành `1` trong bản chạy cục bộ. Thao tác này ngắt kết nối, hủy giao dịch đang mở và **xóa toàn bộ database `DauChanDiSan`**, kể cả tài khoản, phân quyền và lịch sử trong SQL. Không thể hoàn tác việc xóa bằng giao dịch nâng cấp. Sao lưu trước và đổi lại `0` ngay sau khi dùng.
 
@@ -38,6 +39,8 @@ dotnet run --launch-profile https
 ```
 
 Thay `localhost` bằng tên instance của bạn, ví dụ `.\SQLEXPRESS`. Mở `http://localhost:5080/api/health` để kiểm tra SQL và `http://localhost:5080/api/ai/trang-thai` để kiểm tra sự hiện diện của mô hình. Kiểm tra thực thi Python bằng cách gửi một câu hỏi trong chat.
+
+Để bật dịch vụ AI Python nâng cấp (`ai-service/`, mô hình `dcds-vi-v3`, hoạch định hành trình đa bước và quản trị `/quan-tri/ai`), xem hướng dẫn trong [ai-service/README.md](ai-service/README.md) và bật `LocalAI:UseService = true`. Khi tắt, hệ thống dùng lại chế độ cục bộ cũ (`HuanLuyen/`).
 
 3. Mở frontend trong terminal thứ hai.
 

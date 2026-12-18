@@ -1,0 +1,36 @@
+.admin-shell .admin-ai .admin-record-summary { align-items: center; }
+.admin-shell .admin-ai .admin-record-summary > .admin-actions { max-width: 100%; }
+.admin-shell .admin-ai .admin-record-summary select { width: auto; max-width: 100%; }
+.admin-shell .admin-ai .admin-section-heading { align-items: center; }
+.admin-shell .admin-ai .admin-panel { min-width: 0; }
+.admin-shell .admin-ai .ai-editor { width: min(38rem, 92vw); overflow-y: auto; }
+.admin-shell .admin-ai .ai-editor h2 { margin: 0; }
+.admin-shell .admin-ai .ai-editor textarea { resize: vertical; }
+.admin-shell .admin-ai .ai-answer summary { cursor: pointer; font-weight: 600; }
+.admin-shell .admin-ai .ai-answer p { margin: 8px 0; white-space: pre-wrap; }
+.admin-shell .admin-ai td a { color: #2f539b; text-underline-offset: 3px; }
+.admin-shell .admin-ai td a:hover { text-decoration: underline; }
+.admin-shell .admin-ai .ai-intents { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.admin-shell .admin-ai .ai-intents li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 26%) 1fr minmax(7rem, auto);
+  align-items: center;
+  gap: 14px;
+  color: #40546f;
+  font-size: .81rem;
+}
+.admin-shell .admin-ai .ai-intents progress { width: 100%; height: 10px; accent-color: #456fc5; }
+.admin-shell .admin-ai .ai-intents strong { color: #203c69; text-align: right; font-variant-numeric: tabular-nums; }
+.admin-shell .admin-ai .ai-periods { font-variant-numeric: tabular-nums; }
+@media (min-width: 741px) {
+  .admin-shell .admin-ai .ai-periods :is(th,td) { text-align: right; padding-inline: 8px; }
+  .admin-shell .admin-ai .ai-periods :is(th,td):first-child { text-align: left; }
+  .admin-shell .admin-ai .admin-responsive-table td:has(.admin-actions) { width: 11rem; }
+  .admin-shell .admin-ai .admin-responsive-table td:has(.admin-status) { width: 8rem; }
+}
+@media (max-width: 600px) {
+  .admin-shell .admin-ai .ai-intents li { grid-template-columns: 1fr auto; gap: 4px 12px; }
+  .admin-shell .admin-ai .ai-intents progress { grid-column: 1 / -1; grid-row: 2; }
+  .admin-shell .admin-ai .admin-record-summary .admin-actions { width: 100%; }
+  .admin-shell .admin-ai .admin-record-summary select { flex: 1 1 10rem; }
+}

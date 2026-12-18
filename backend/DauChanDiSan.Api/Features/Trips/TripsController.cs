@@ -400,6 +400,14 @@ public sealed partial class TripsController(
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (plan is not null) await RequirePublicPoints(plan, ct);
+        if (input.TinNhanAiId is long sourceId && input.Diem is null && StoredProposal.Read(plan) is {} proposal &&
+            (await sql.QueryAsync("SELECT 1 AS ok FROM dbo.AiLuotHoi WHERE TinNhanAiId=@m",ct,("m",sourceId))).Count!=0)
+        {
+            var catalog = new Repositories.AiCatalog(sql,environment);
+            var current = await catalog.Read(null,new AskInput("",null,null,null),ct);
+            PythonAssistant.ValidatePlan(proposal.Diem,proposal.Schedule with {NgayKhoiHanh=input.NgayBatDau},
+                current.ToDictionary(Repositories.AiCatalog.Key),null);
+        }
         var result = (await sql.RunAsync("dbo.usp_TaoHanhTrinh", ct, ("NguoiDungId", user.Id),
             ("TieuDe", input.TieuDe.Trim()), ("NgayBatDau", input.NgayBatDau), ("NgayKetThuc", input.NgayKetThuc),
             ("MoTa", input.MoTa), ("TinNhanAIId", input.TinNhanAiId), ("KeHoachJson", plan))).Single();

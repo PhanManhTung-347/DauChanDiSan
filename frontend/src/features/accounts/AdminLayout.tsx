@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Building2, ChevronRight, Compass, Files, LayoutDashboard, ListChecks, LogOut, Menu, ShieldCheck, Tags, UsersRound, Utensils, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Bot, Building2, ChevronRight, Compass, Files, LayoutDashboard, ListChecks, LogOut, Menu, ShieldCheck, Tags, UsersRound, Utensils, X } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useSession } from './session'
 import { Avatar } from './Avatar'
@@ -21,6 +21,7 @@ const groups = [
     { to: '/quan-tri/danh-muc', name: 'Danh mục di sản', icon: Tags, description: 'Tỉnh thành, loại di sản và chủ đề.' },
     { to: '/quan-tri/noi-dung', name: 'Quản trị nội dung', icon: Compass, description: 'Quản lý nội dung công khai và đánh giá cộng đồng.' },
     { to: '/quan-tri/nhiem-vu', name: 'Nhiệm vụ & huy hiệu', icon: ListChecks, description: 'Biên soạn nhiệm vụ khám phá và kiến thức di sản.' },
+    { to: '/quan-tri/ai', name: 'Trợ lý AI', icon: Bot, description: 'Quản lý câu hỏi, nguồn dữ liệu và chất lượng trả lời.' },
   ] },
 ]
 

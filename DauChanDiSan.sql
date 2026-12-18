@@ -3782,7 +3782,7 @@ BEGIN
     SET NOEXEC ON;
 END;
 GO
--- 1.4.0 -> 1.5.0: một giao dịch, khóa theo CSDL và ghi phiên bản sau cùng.
+-- 1.4.0 -> 1.5.0 -> 1.6.0: một giao dịch, khóa theo CSDL và ghi phiên bản sau mỗi bước.
 BEGIN TRY
     BEGIN TRANSACTION;
     DECLARE @LockResult int;
@@ -3790,8 +3790,11 @@ BEGIN TRY
         @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=15000;
     IF @LockResult < 0 THROW 51400, N'Đang có phiên nâng cấp khác. Hãy thử lại sau.', 1;
     IF NOT EXISTS (SELECT 1 FROM dbo.PhienBanCSDL WHERE PhienBan='1.4.0')
-       OR EXISTS (SELECT 1 FROM dbo.PhienBanCSDL WHERE PhienBan NOT IN ('1.0.0','1.4.0','1.5.0'))
+       OR EXISTS (SELECT 1 FROM dbo.PhienBanCSDL WHERE PhienBan NOT IN ('1.0.0','1.4.0','1.5.0','1.6.0'))
         THROW 51401, N'Phiên bản CSDL không được hỗ trợ. Không nâng cấp hoặc hạ phiên bản.', 1;
+    DECLARE @HasAI bit = IIF(EXISTS (SELECT 1 FROM dbo.PhienBanCSDL WHERE PhienBan='1.6.0'), 1, 0);
+    IF @HasAI=1 AND NOT EXISTS (SELECT 1 FROM dbo.PhienBanCSDL WHERE PhienBan='1.5.0')
+        THROW 51406, N'Thiếu mốc nâng cấp 1.5.0 trước 1.6.0. Kiểm tra bản sao lưu.', 1;
     IF EXISTS (SELECT 1 FROM dbo.PhienBanCSDL WHERE PhienBan='1.5.0')
     BEGIN
         IF COL_LENGTH(N'dbo.LoiMoiTaiKhoan',N'HetHanUtc') IS NULL
@@ -3800,10 +3803,9 @@ BEGIN TRY
            OR OBJECT_ID(N'dbo.vw_SoDiem',N'V') IS NULL
            OR OBJECT_ID(N'dbo.vw_TienDoDiemHanhTrinh',N'V') IS NULL
             THROW 51405, N'Cấu trúc không khớp phiên bản 1.5.0. Kiểm tra bản sao lưu.', 1;
-        COMMIT TRANSACTION;
-        PRINT N'DauChanDiSan đã ở phiên bản 1.5.0. Không cần cập nhật.';
-        RETURN;
-    END;
+    END
+    ELSE
+    BEGIN
 
     IF OBJECT_ID(N'dbo.LoiMoiTaiKhoan', N'U') IS NULL
         CREATE TABLE dbo.LoiMoiTaiKhoan (
@@ -4325,8 +4327,78 @@ END;');
         THROW 51404, N'Cấu trúc nâng cấp không đầy đủ.', 1;
     INSERT dbo.PhienBanCSDL(PhienBan,GhiChu)
     VALUES ('1.5.0', N'Lời mời, yêu thích, cộng đồng, tiến độ, sổ tay và bảng xếp hạng.');
+    END;
+
+    -- 1.5.0 -> 1.6.0: chỉ tạo bảng và chỉ mục còn thiếu khi nâng cấp.
+    IF @HasAI=0 AND OBJECT_ID(N'dbo.AiFAQ', N'U') IS NULL
+        CREATE TABLE dbo.AiFAQ (
+            FaqId int IDENTITY PRIMARY KEY,
+            CauHoi nvarchar(300) NOT NULL UNIQUE,
+            TraLoi nvarchar(2000) NOT NULL,
+            UrlNguon nvarchar(1000) NULL,
+            HoatDong bit NOT NULL DEFAULT 0,
+            PhienBan rowversion
+        );
+    IF @HasAI=0 AND OBJECT_ID(N'dbo.AiNguonAn', N'U') IS NULL
+        CREATE TABLE dbo.AiNguonAn (
+            Loai varchar(16) NOT NULL CHECK (Loai IN ('DI_SAN','TU_LIEU')),
+            NguonId int NOT NULL,
+            PRIMARY KEY (Loai, NguonId)
+        );
+    IF @HasAI=0 AND OBJECT_ID(N'dbo.AiPhanHoi', N'U') IS NULL
+        CREATE TABLE dbo.AiPhanHoi (
+            TinNhanAiId bigint PRIMARY KEY REFERENCES dbo.TinNhanAI(TinNhanAIId) ON DELETE CASCADE,
+            HuuIch bit NOT NULL,
+            TaoLucUtc datetime2 NOT NULL DEFAULT SYSUTCDATETIME()
+        );
+    IF @HasAI=0 AND OBJECT_ID(N'dbo.AiThongKe', N'U') IS NULL
+        CREATE TABLE dbo.AiThongKe (
+            Id bigint IDENTITY PRIMARY KEY,
+            TinNhanAiId bigint NULL REFERENCES dbo.TinNhanAI(TinNhanAIId) ON DELETE SET NULL,
+            YDinh varchar(40) NOT NULL,
+            TrangThai varchar(16) NOT NULL CHECK (TrangThai IN ('OK','HOI_LAI','THIEU_DU_LIEU','LOI')),
+            ThoiGianMs int NOT NULL CHECK (ThoiGianMs >= 0),
+            TaoLucUtc datetime2 NOT NULL DEFAULT SYSUTCDATETIME()
+        );
+    IF @HasAI=0 AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.AiThongKe') AND name = N'IX_AiThongKe_Time')
+        EXEC sys.sp_executesql N'CREATE INDEX IX_AiThongKe_Time ON dbo.AiThongKe(TaoLucUtc) INCLUDE(YDinh,TrangThai,ThoiGianMs,TinNhanAiId);';
+    IF @HasAI=0 AND OBJECT_ID(N'dbo.AiLuotHoi', N'U') IS NULL
+        CREATE TABLE dbo.AiLuotHoi (
+            TinNhanAiId bigint PRIMARY KEY REFERENCES dbo.TinNhanAI(TinNhanAIId) ON DELETE CASCADE,
+            HoiThoaiId bigint NOT NULL,
+            MaYeuCau uniqueidentifier NOT NULL,
+            NguCanh nvarchar(max) NOT NULL CHECK (ISJSON(NguCanh) = 1),
+            BoSung nvarchar(max) NOT NULL CHECK (ISJSON(BoSung) = 1),
+            UNIQUE (HoiThoaiId, MaYeuCau)
+        );
+
+    IF OBJECT_ID(N'dbo.AiFAQ',N'U') IS NULL
+       OR COL_LENGTH(N'dbo.AiFAQ',N'PhienBan') IS NULL
+       OR OBJECT_ID(N'dbo.AiNguonAn',N'U') IS NULL
+       OR COL_LENGTH(N'dbo.AiNguonAn',N'NguonId') IS NULL
+       OR OBJECT_ID(N'dbo.AiPhanHoi',N'U') IS NULL
+       OR COL_LENGTH(N'dbo.AiPhanHoi',N'HuuIch') IS NULL
+       OR OBJECT_ID(N'dbo.AiThongKe',N'U') IS NULL
+       OR COL_LENGTH(N'dbo.AiThongKe',N'ThoiGianMs') IS NULL
+       OR OBJECT_ID(N'dbo.AiLuotHoi',N'U') IS NULL
+       OR COL_LENGTH(N'dbo.AiLuotHoi',N'MaYeuCau') IS NULL
+       OR COL_LENGTH(N'dbo.AiLuotHoi',N'BoSung') IS NULL
+       OR NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.AiThongKe') AND name=N'IX_AiThongKe_Time')
+    BEGIN
+        IF @HasAI=1
+            THROW 51406, N'Cấu trúc không khớp phiên bản 1.6.0. Kiểm tra bản sao lưu.', 1;
+        THROW 51407, N'Cấu trúc nâng cấp 1.6.0 không đầy đủ.', 1;
+    END;
+    IF @HasAI=1
+    BEGIN
+        COMMIT TRANSACTION;
+        PRINT N'DauChanDiSan đã ở phiên bản 1.6.0. Không cần cập nhật.';
+        RETURN;
+    END;
+    INSERT dbo.PhienBanCSDL(PhienBan,GhiChu)
+    VALUES ('1.6.0', N'Bổ sung năm bảng AI: FAQ, nguồn ẩn, phản hồi, thống kê và lượt hỏi.');
     COMMIT TRANSACTION;
-    PRINT N'Đã hoàn tất cài đặt DauChanDiSan 1.5.0.';
+    PRINT N'Đã hoàn tất cài đặt DauChanDiSan 1.6.0.';
 END TRY
 BEGIN CATCH
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;

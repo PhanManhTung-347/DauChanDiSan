@@ -33,6 +33,21 @@ public sealed class ConversationRepository(DauChanDiSanDbContext db, SqlProcedur
                 x.NguonTraLoiAis.OrderBy(s => s.ThuTu).Select(s =>
                     new MessageSource(s.DiSanId, s.TraiNghiemId, s.TuLieuId, s.TieuDeKhiTrich, s.UrlKhiTrich)).ToList()))
             .ToListAsync(ct);
+        var supplements = await sql.QueryAsync("""
+            SELECT TOP (100) t.TinNhanAIId,a.BoSung,f.HuuIch FROM dbo.TinNhanAI t
+            LEFT JOIN dbo.AiLuotHoi a ON t.TinNhanAIId=a.TinNhanAiId
+            LEFT JOIN dbo.AiPhanHoi f ON t.TinNhanAIId=f.TinNhanAiId
+            WHERE t.HoiThoaiId=@id AND t.NguoiDungId=@u AND t.Vai='ASSISTANT'
+            ORDER BY t.TinNhanAIId DESC
+            """,ct,("id",id),("u",userId));
+        foreach (var row in supplements)
+        {
+            var index = messages.FindIndex(m=>m.TinNhanAiId==(long)row["TinNhanAIId"]!);
+            if (index<0 || (row["BoSung"] is null && row["HuuIch"] is null)) continue;
+            var extra = System.Text.Json.Nodes.JsonNode.Parse((string?)row["BoSung"] ?? "{\"cards\":[],\"warnings\":[],\"suggestions\":[]}")!.AsObject();
+            extra["feedback"] = (bool?)row["HuuIch"];
+            messages[index] = messages[index] with { BoSung=extra };
+        }
         messages.Reverse();
         return new ConversationDetail(header, messages);
     }
@@ -61,7 +76,8 @@ public sealed class ConversationRepository(DauChanDiSanDbContext db, SqlProcedur
     }
 
     public async Task<long> SaveTurnAsync(int userId, long id, long? previousId, string question,
-        GeminiResult result, CancellationToken ct, string nhaCungCap = "GEMINI", ProposalSchedule? schedule = null)
+        GeminiResult result, CancellationToken ct, string nhaCungCap = "GEMINI", ProposalSchedule? schedule = null,
+        AiTurn? turn = null, Func<CancellationToken,Task>? validate = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var conversation = await sql.QueryAsync("""
@@ -73,6 +89,7 @@ public sealed class ConversationRepository(DauChanDiSanDbContext db, SqlProcedur
         var last = await Messages(userId, id).MaxAsync(x => (long?)x.TinNhanAiid, ct);
         if (last != previousId) throw new ApiFault(409, "Hội thoại vừa thay đổi. Hãy tải lại trước khi gửi.");
 
+        if (validate != null) await validate(ct);
         await sql.RunAsync("dbo.usp_LuuTinNhanGemini", ct, ("NguoiDungId", userId), ("HoiThoaiId", id),
             ("Vai", "USER"), ("NoiDung", question), ("TraKetQua", false));
         var reply = result.Reply;
@@ -82,8 +99,15 @@ public sealed class ConversationRepository(DauChanDiSanDbContext db, SqlProcedur
             ("Vai", "ASSISTANT"), ("NoiDung", reply.TraLoi.Trim()), ("NhaCungCap", nhaCungCap), ("MaMoHinh", result.Model),
             ("TokenVao", result.InputTokens), ("TokenRa", result.OutputTokens), ("DeXuatHanhTrinhJson", plan),
             ("NguonJson", JsonSerializer.Serialize(reply.Nguon.Distinct(), Json)))).Single();
+        var messageId = (long)saved["TinNhanAIId"]!;
+        if (turn != null)
+            await sql.QueryAsync("""
+                INSERT dbo.AiLuotHoi(TinNhanAiId,HoiThoaiId,MaYeuCau,NguCanh,BoSung) VALUES (@m,@id,@key,@context,@extra);
+                INSERT dbo.AiThongKe(TinNhanAiId,YDinh,TrangThai,ThoiGianMs) VALUES (@m,@intent,@status,@ms);
+                """,ct,("m",messageId),("id",id),("key",turn.RequestId),("context",turn.Context),("extra",turn.Extra),
+                ("intent",turn.Intent),("status",turn.Status),("ms",turn.Milliseconds));
         await tx.CommitAsync(ct);
-        return (long)saved["TinNhanAIId"]!;
+        return messageId;
     }
 
     private IQueryable<HoiThoaiAi> Owned(int userId) => db.HoiThoaiAis.Where(x => x.NguoiDungId == userId);
