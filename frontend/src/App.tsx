@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   ArrowRight,
@@ -29,53 +29,45 @@ import {
   useLocation,
 } from 'react-router-dom'
 
-import { AdminPage, MissionsPage } from './features/accounts/AccountPages'
-import { Dashboard, PartnerAdmin, DirectoryAdmin } from './features/accounts/Operations'
-import { MissionStudio } from './features/accounts/MissionStudio'
-import { AdminContent } from './features/accounts/AdminContent'
-import { LoginPage } from './features/accounts/LoginPage'
-import {
-  Avatar,
-  LeaderboardPage,
-  ProfilePage,
-} from './features/accounts/PassportPages'
+import { Avatar } from './features/accounts/Avatar'
 import { SessionProvider } from './features/accounts/SessionProvider'
-import { WorkspaceLayout } from './features/accounts/WorkspaceLayout'
 import { useSession } from './features/accounts/session'
-import {
-  CheckInPage,
-  JournalsPage,
-  SharedJournalPage,
-} from './features/checkins/CheckInPages'
-import {
-  ContributionsPage,
-  ModerationPage,
-} from './features/discovery/ContributionPages'
-import { CultureCatalog } from './features/discovery/CultureCatalog'
-import {
-  ExplorePage,
-  FavoritesPage,
-  HeritagePage,
-} from './features/discovery/DiscoveryPages'
 import { HomePage } from './features/discovery/HomePage'
-import {
-  BookingsPage,
-  ExperiencePage,
-  ExperiencesPage,
-  PartnerPage,
-} from './features/experiences/ExperiencePages'
-import {
-  PartnerApplicationPage,
-  PartnerApprovalPage,
-} from './features/experiences/PartnerApplications'
-import {
-  TravelDirectoryDetailPage,
-  TravelDirectoryPage,
-} from './features/travelDirectory/TravelDirectoryPages'
 import { FloatingAssistant } from './features/trips/FloatingAssistant'
-import { AssistantPage, TripsPage } from './features/trips/TripPages'
 import type { Role } from './shared/types'
 import { Empty, LoadState, PageTitle } from './shared/ui'
+
+const AdminLayout = lazy(() => import('./features/accounts/AdminLayout').then(m => ({ default: m.AdminLayout })))
+const AdminOverview = lazy(() => import('./features/accounts/AdminOverview').then(m => ({ default: m.AdminOverview })))
+const AdminPage = lazy(() => import('./features/accounts/AccountPages').then(m => ({ default: m.AdminPage })))
+const MissionsPage = lazy(() => import('./features/missions/MissionsPage').then(m => ({ default: m.MissionsPage })))
+const PartnerAdmin = lazy(() => import('./features/accounts/Operations').then(m => ({ default: m.PartnerAdmin })))
+const DirectoryAdmin = lazy(() => import('./features/accounts/Operations').then(m => ({ default: m.DirectoryAdmin })))
+const MissionStudio = lazy(() => import('./features/accounts/MissionStudio').then(m => ({ default: m.MissionStudio })))
+const AdminContent = lazy(() => import('./features/accounts/AdminContent').then(m => ({ default: m.AdminContent })))
+const LoginPage = lazy(() => import('./features/accounts/LoginPage').then(m => ({ default: m.LoginPage })))
+const ProfilePage = lazy(() => import('./features/accounts/PassportPages').then(m => ({ default: m.ProfilePage })))
+const LeaderboardPage = lazy(() => import('./features/accounts/LeaderboardPage').then(m => ({ default: m.LeaderboardPage })))
+const WorkspaceLayout = lazy(() => import('./features/accounts/WorkspaceLayout').then(m => ({ default: m.WorkspaceLayout })))
+const CheckInPage = lazy(() => import('./features/checkins/CheckInPages').then(m => ({ default: m.CheckInPage })))
+const JournalsPage = lazy(() => import('./features/checkins/CheckInPages').then(m => ({ default: m.JournalsPage })))
+const SharedJournalPage = lazy(() => import('./features/checkins/CheckInPages').then(m => ({ default: m.SharedJournalPage })))
+const ContributionsPage = lazy(() => import('./features/discovery/ContributionPages').then(m => ({ default: m.ContributionsPage })))
+const ModerationPage = lazy(() => import('./features/discovery/ContributionPages').then(m => ({ default: m.ModerationPage })))
+const CultureCatalog = lazy(() => import('./features/discovery/CultureCatalog').then(m => ({ default: m.CultureCatalog })))
+const ExplorePage = lazy(() => import('./features/discovery/ExplorePage').then(m => ({ default: m.ExplorePage })))
+const FavoritesPage = lazy(() => import('./features/discovery/DiscoveryPages').then(m => ({ default: m.FavoritesPage })))
+const HeritagePage = lazy(() => import('./features/discovery/DiscoveryPages').then(m => ({ default: m.HeritagePage })))
+const ExperiencesPage = lazy(() => import('./features/experiences/ExperiencesPage').then(m => ({ default: m.ExperiencesPage })))
+const ExperiencePage = lazy(() => import('./features/experiences/ExperiencePages').then(m => ({ default: m.ExperiencePage })))
+const BookingsPage = lazy(() => import('./features/experiences/MemberTickets').then(m => ({ default: m.BookingsPage })))
+const PartnerPage = lazy(() => import('./features/experiences/PartnerWorkspace').then(m => ({ default: m.PartnerPage })))
+const PartnerApplicationPage = lazy(() => import('./features/experiences/PartnerApplications').then(m => ({ default: m.PartnerApplicationPage })))
+const PartnerApprovalPage = lazy(() => import('./features/experiences/PartnerApplications').then(m => ({ default: m.PartnerApprovalPage })))
+const TravelDirectoryPage = lazy(() => import('./features/travelDirectory/TravelDirectoryPages').then(m => ({ default: m.TravelDirectoryPage })))
+const TravelDirectoryDetailPage = lazy(() => import('./features/travelDirectory/TravelDirectoryPages').then(m => ({ default: m.TravelDirectoryDetailPage })))
+const TripsPage = lazy(() => import('./features/trips/TripPages').then(m => ({ default: m.TripsPage })))
+const AssistantPage = lazy(() => import('./features/trips/TripPages').then(m => ({ default: m.AssistantPage })))
 
 function Brand() {
   return (
@@ -104,10 +96,11 @@ function Layout() {
   )
   const admin = profile?.vaiTro.includes('QUAN_TRI')
   const partner = profile?.vaiTro.includes('DOI_TAC')
-  const workspace = /^\/(quan-tri|kiem-duyet|doi-tac)(?:\/|$)/.test(location.pathname)
+  const workspace = /^\/(quan-tri|kiem-duyet|doi-tac)(?:\/|$)/i.test(location.pathname)
 
+  const adminWorkspace = admin && /^\/quan-tri(?:\/|$)/i.test(location.pathname)
   const mainClassName = workspace
-    ? 'container workspace-main'
+    ? adminWorkspace ? 'container workspace-main admin-stage' : 'container workspace-main'
     : location.pathname === '/'
       ? 'container home'
       : 'container page'
@@ -142,7 +135,7 @@ function Layout() {
     <>
       <a className="skip-link" href="#noi-dung">Bỏ qua điều hướng</a>
 
-      <header className="site-header">
+      {!adminWorkspace && <header className="site-header">
         <div className="header-inner">
           <Brand />
 
@@ -232,7 +225,7 @@ function Layout() {
             </div>
           </div>
         </div>
-      </header>
+      </header>}
 
       {profile && !workspace && (
         <div className="member-bar">
@@ -250,15 +243,15 @@ function Layout() {
       )}
 
       <main id="noi-dung" className={mainClassName}>
-        <Outlet />
+        <Suspense fallback={<LoadState loading />}><Outlet /></Suspense>
       </main>
 
-      <FloatingAssistant
+      {!adminWorkspace && <FloatingAssistant
         key={profile?.nguoiDungId ?? 'guest'}
         authenticated={!!profile}
-      />
+      />}
 
-      <footer className="site-footer">
+      {!adminWorkspace && <footer className="site-footer">
         <div className="footer-inner">
           <Brand />
           <p className="footer-heritage-note">
@@ -277,9 +270,14 @@ function Layout() {
             <a href="/images/nguon-anh.html">Nguồn hình ảnh</a>
           </nav>
         </div>
-      </footer>
+      </footer>}
     </>
   )
+}
+
+function LegacyReportRedirect() {
+  const { search, hash } = useLocation()
+  return <Navigate to={{ pathname: '/quan-tri', search, hash }} replace />
 }
 
 function Protected({ children, roles }: { children: ReactNode; roles?: Role[] }) {
@@ -361,12 +359,13 @@ export default function App() {
               path="quan-tri"
               element={
                 <Protected roles={['QUAN_TRI']}>
-                  <WorkspaceLayout area="admin" />
+                  <AdminLayout />
                 </Protected>
               }
             >
-              <Route index element={<AdminPage />} />
-              <Route path="thong-ke" element={<Dashboard />} />
+              <Route index element={<AdminOverview />} />
+              <Route path="tai-khoan" element={<AdminPage />} />
+              <Route path="thong-ke" element={<LegacyReportRedirect />} />
               <Route path="don-vi" element={<PartnerAdmin />} />
               <Route path="dich-vu" element={<DirectoryAdmin />} />
               <Route path="nhiem-vu" element={<MissionStudio />} />
