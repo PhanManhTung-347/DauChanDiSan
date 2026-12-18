@@ -51,7 +51,7 @@ public sealed class FirebaseIdentity(IConfiguration config)
 
 public sealed class FirebaseAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder,
-    FirebaseIdentity firebase, DauChanDiSanDbContext db, IWebHostEnvironment environment, IConfiguration config)
+    FirebaseIdentity firebase, DauChanDiSanDbContext db)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -83,19 +83,6 @@ public sealed class FirebaseAuthenticationHandler(
             {
                 return AuthenticateResult.Fail("Firebase ID token không hợp lệ hoặc đã hết hạn.");
             }
-        }
-        else if (environment.IsDevelopment() && Request.Headers.TryGetValue("X-Dev-Uid", out var value))
-        {
-            var expected = config["DevAuth:Key"];
-            var provided = Request.Headers["X-Dev-Key"].ToString();
-            uid = value.ToString();
-            if (expected is null || expected.Length < 24 || uid is not ("demo-admin" or "demo-lan" or "demo-khoi" or "demo-doi-tac" or "demo-van-hoa")
-                || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(provided)))
-                return AuthenticateResult.Fail("Thông tin tài khoản demo không hợp lệ.");
-            user = await db.NguoiDungs.AsNoTracking().SingleOrDefaultAsync(x => x.FirebaseUid == uid, ct);
-            if (user is null)
-                return AuthenticateResult.Fail("Chưa có tài khoản demo trong SQL Server.");
-            (email, name, verified) = (user.Email, user.HoTen, user.EmailDaXacMinh);
         }
         else
         {

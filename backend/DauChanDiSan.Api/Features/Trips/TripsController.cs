@@ -24,10 +24,11 @@ public sealed class TripsController(
 
     [HttpGet("danh-muc-diem")]
     public async Task<IActionResult> Options([FromQuery] string? loai,
-        [FromQuery, StringLength(100)] string? q,
+        [FromQuery, StringLength(100)] string? q, [FromQuery, Range(1, int.MaxValue)] int? id,
         [FromQuery, Range(1, 5000)] int trang = 1, CancellationToken ct = default)
     {
-        if (loai is not ("DI_SAN" or "TRAI_NGHIEM" or "LUU_TRU" or "AN_UONG"))
+        // A directory link knows the service ID, not whether it is food or lodging.
+        if (loai is not ("DI_SAN" or "TRAI_NGHIEM" or "LUU_TRU" or "AN_UONG") && !(loai == "DICH_VU" && id.HasValue))
             throw ApiFault.Invalid("Hãy chọn loại điểm đến.");
 
         var rows = await sql.QueryAsync("""
@@ -54,11 +55,12 @@ public sealed class TripsController(
             )
             SELECT Id, Loai, Ten, DiaChi, ViDo, KinhDo, GiaVnd, DonViTinh, LaDuLieuDemo
             FROM Diem
-            WHERE Loai=@Loai AND (@Q IS NULL OR CHARINDEX(
+            WHERE (Loai=@Loai OR (@Loai='DICH_VU' AND Loai IN ('LUU_TRU','AN_UONG')))
+              AND (@Id IS NULL OR Id=@Id) AND (@Q IS NULL OR CHARINDEX(
                 @Q COLLATE Latin1_General_100_CI_AI_SC,
                 CONCAT(Ten,N' ',DiaChi) COLLATE Latin1_General_100_CI_AI_SC)>0)
             ORDER BY Ten, Id OFFSET @Skip ROWS FETCH NEXT 31 ROWS ONLY;
-            """, ct, ("Loai", loai), ("Q", string.IsNullOrWhiteSpace(q) ? null : q.Trim()),
+            """, ct, ("Loai", loai), ("Id", id), ("Q", string.IsNullOrWhiteSpace(q) ? null : q.Trim()),
             ("Demo", environment.IsDevelopment()), ("Skip", (trang - 1) * 30));
         return Ok(new { muc = rows.Take(30), coTrangSau = rows.Count > 30 });
     }
@@ -66,6 +68,8 @@ public sealed class TripsController(
     [HttpGet("{id:long}")]
     public async Task<IActionResult> Detail(long id, CancellationToken ct)
     {
+        // Keep the header/version and stops from the same revision across these reads.
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
         var trip = await db.HanhTrinhs.AsNoTracking()
             .SingleOrDefaultAsync(x => x.HanhTrinhId == id && x.NguoiDungId == user.Id, ct)
             ?? throw ApiFault.Missing("Hành trình không tồn tại.");
@@ -89,6 +93,7 @@ public sealed class TripsController(
         var checkInIds = await db.HanhTrinhCheckIns.AsNoTracking()
             .Where(x => x.HanhTrinhId == id)
             .OrderBy(x => x.CheckInId).Select(x => x.CheckInId).ToListAsync(ct);
+        await tx.CommitAsync(ct);
         return Ok(new { hanhTrinh = trip, diem = points, checkInIds });
     }
 

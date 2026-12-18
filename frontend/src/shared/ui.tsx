@@ -13,7 +13,7 @@ export function Feedback({ error, message }: { error?: string; message?: string 
 
 export function LoadState({ loading, error, retry }: { loading?: boolean; error?: string; retry?: () => void }) {
   if (loading) return <div className="load-state" role="status"><LoaderCircle className="spinner" size={20} /> Đang tải dữ liệu…</div>
-  if (error) return <div><Feedback error={error} />{retry && <button className="button quiet" onClick={retry}>Thử lại</button>}</div>
+  if (error) return <div><Feedback error={error} />{retry && <button className="button quiet" type="button" onClick={retry}>Thử lại</button>}</div>
   return null
 }
 
@@ -34,6 +34,7 @@ const statuses: Record<string, string> = {
 export function Status({ value }: { value: string }) { return <span className={`badge state-${value.toLowerCase()}`}>{statuses[value] ?? value}</span> }
 
 const curated = {
+  'chua-thien-mu': '/images/di-san/thien-mu.webp',
   'pho-co-hoi-an': '/images/di-san/hoi-an.webp',
   'thanh-dia-my-son': '/images/di-san/my-son.webp',
   'dai-noi-hue': '/images/di-san/hue.webp',
@@ -59,7 +60,7 @@ export function MediaGallery({ items, title }: { items: Gallery[]; title: string
     </figure>)}</div>
 }
 
-export function ProtectedPhoto({ path, alt }: { path: string; alt: string }) {
+export function ProtectedPhoto({ path, alt, onReady }: { path: string; alt: string; onReady?: () => void }) {
   const [loaded, setLoaded] = useState<{ path: string; url: string }>()
   const [failed, setFailed] = useState<string>()
   useEffect(() => {
@@ -72,16 +73,17 @@ export function ProtectedPhoto({ path, alt }: { path: string; alt: string }) {
     }).catch(() => { if (!abort.signal.aborted) setFailed(path) })
     return () => { abort.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl) }
   }, [path])
-  return loaded?.path === path ? <img className="review-photo" src={loaded.url} alt={alt} /> : failed === path
+  return loaded?.path === path && failed !== path ? <img className="review-photo" src={loaded.url} alt={alt} onLoad={onReady} onError={() => setFailed(path)} /> : failed === path
     ? <div className="load-state"><ImageOff size={18} /> Ảnh chưa khả dụng</div> : <div className="load-state">Đang tải ảnh…</div>
 }
-export function PlaceCard({ slug, ten, tinhThanh, tomTat, loaiDiSan, anhBiaPath }: {
-  slug: string; ten: string; tinhThanh?: string; tomTat?: string; loaiDiSan?: string; anhBiaPath?: string
+export function PlaceCard({ slug, ten, tinhThanh, tomTat, loaiDiSan, anhBiaPath, fromExplore, reason }: {
+  slug: string; ten: string; tinhThanh?: string; tomTat?: string; loaiDiSan?: string; anhBiaPath?: string; fromExplore?:string; reason?:string
 }) {
-  return <Link className="place-card" to={'/di-san/' + slug}>
+  return <Link className="place-card" to={'/di-san/' + slug} state={fromExplore ? {fromExplore} : undefined}>
     <div className="place-cover"><Cover slug={slug} path={anhBiaPath} alt={ten} /></div>
     <div className="place-body"><span className="place-location"><MapPin size={14} />{tinhThanh ?? 'Di sản Việt Nam'}</span>
       <h3>{ten}</h3><p>{tomTat ?? loaiDiSan ?? 'Ghé thăm và đọc thêm câu chuyện về địa điểm.'}</p>
+      {reason && <small className="place-reason">Vì sao gợi ý: {reason}</small>}
       <span className="place-link">Đọc câu chuyện <ArrowRight size={16} /></span></div>
   </Link>
 }

@@ -1,14 +1,15 @@
-import { BookImage, MapPin, PencilLine, Trophy, UserRound } from 'lucide-react'
+import { BookImage, MapPin, PencilLine, Trophy } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { api, mediaUrl, upload } from '../../shared/api'
+import { api, upload } from '../../shared/api'
+import { Avatar } from './Avatar'
 import { vnDate } from '../../shared/format'
 import { useAction, useResource } from '../../shared/hooks'
 import { Empty, Feedback, LoadState, PageTitle, ProtectedPhoto, Status } from '../../shared/ui'
 import { useSession } from './session'
 import type { Role } from '../../shared/types'
+import { level } from './ranking'
+import type { Score } from './ranking'
 
-type Score = { hang: number; diem: number; soBai: number }
-type Leader = Score & { nguoiDungId: number; hoTen: string; anhDaiDienPath?: string }
 type Passport = {
   thanhTich: Score | null; tongDiSan: number; tongKhoanhKhac: number; tongDongGop: number;
   daDen: { diSanId: number; ten: string; slug?: string; lanCuoiUtc: string }[];
@@ -16,12 +17,7 @@ type Passport = {
   dongGop: { dongGopId: number; tieuDe: string; trangThai: string }[];
 }
 const names: Record<Role,string> = { THANH_VIEN: 'Thành viên', QUAN_TRI: 'Quản trị viên', KIEM_DUYET_VAN_HOA: 'Cán bộ văn hóa', DOI_TAC: 'Đối tác' }
-const level = (points: number) => points >= 150 ? 'Người kể chuyện' : points >= 60 ? 'Người khám phá' : 'Người mở sổ'
 
-export function Avatar({ path, name }: { path?: string; name: string }) {
-  return <span className="avatar"><UserRound size={24} aria-hidden="true" />{path && !path.startsWith('demo/') &&
-    <img key={path} src={mediaUrl(path)} alt={'Ảnh đại diện ' + name} onError={e => { e.currentTarget.hidden = true }} />}</span>
-}
 export function ProfilePage() {
   const { profile, refresh } = useSession()
   const result = useResource<Passport>('/tai-khoan/ho-chieu')
@@ -32,6 +28,7 @@ export function ProfilePage() {
     <section className="passport-cover"><div className="profile-identity"><Avatar path={profile.anhDaiDienPath} name={profile.hoTen} />
       <div><h2>{profile.hoTen}</h2><p>{profile.email}</p><div className="chips">{profile.vaiTro.map(r => <span className="badge" key={r}>{names[r]}</span>)}</div></div></div>
       <Link className="button outline" to="/bang-xep-hang"><Trophy size={17} /> Bảng xếp hạng</Link></section>
+    <details className="record"><summary>Thông tin định danh tài khoản</summary><p>Mã tài khoản: <strong>#{profile.nguoiDungId}</strong></p><p>Firebase UID của bạn: <code style={{overflowWrap:'anywhere'}}>{profile.firebaseUid}</code></p><p>Quản trị viên dùng mã này khi cấp quyền. Không chia sẻ mật khẩu hoặc mã xác minh.</p></details>
     <LoadState {...result} retry={result.reload} />
     {data && <div className="metric-grid">
       <div className="surface"><Trophy size={21} /><strong>{data.thanhTich?.diem ?? 0}</strong><small>Điểm · {data.thanhTich ? 'Hạng ' + data.thanhTich.hang : 'Chưa có hạng'}</small></div>
@@ -75,21 +72,8 @@ export function ProfilePage() {
       {!data.khoanhKhac.length && <Empty title="Chưa có khoảnh khắc trong sổ tay." />}
       <div className="cards three">{data.khoanhKhac.map(x => <article className="memory-card" key={x.nhatKyId}>
         {x.anhBiaPath && !x.anhBiaPath.startsWith('demo/') && <ProtectedPhoto path={x.anhBiaPath} alt={x.tieuDe} />}
-        <Link className="text-link" to={'/so-tay?hanhTrinhId=' + x.hanhTrinhId}>{x.tieuDe}</Link><small>{x.ngayGhi.split('-').reverse().join('/')}</small>
+        <Link className="text-link" to={'/so-tay?hanhTrinhId=' + x.hanhTrinhId + '&nhatKyId=' + x.nhatKyId}>{x.tieuDe}</Link><small>{x.ngayGhi.split('-').reverse().join('/')}</small>
       </article>)}</div>
     </section>}
-  </>
-}
-export function LeaderboardPage() {
-  const result = useResource<Leader[]>('/bang-xep-hang')
-  const { profile } = useSession()
-  return <><PageTitle eyebrow="CỘNG ĐỒNG KHÁM PHÁ" title="Bảng xếp hạng di sản" text="Thành viên bằng điểm đồng hạng." />
-    <section className="surface"><LoadState {...result} retry={result.reload} />
-      {result.data?.length === 0 && <Empty title="Chưa có thành viên nhận điểm."><Link to="/kham-pha">Khám phá câu chuyện đầu tiên</Link></Empty>}
-      {result.data?.map(x => <div key={x.nguoiDungId} className={profile?.nguoiDungId === x.nguoiDungId ? 'leader-row current' : 'leader-row'}>
-        <span className="rank-no">{String(x.hang).padStart(2,'0')}</span><Avatar path={x.anhDaiDienPath} name={x.hoTen} />
-        <div><strong>{x.hoTen}</strong><small>{level(x.diem)} · {x.soBai} di sản</small></div><strong>{x.diem} điểm</strong>
-      </div>)}
-    </section>
   </>
 }

@@ -1,0 +1,76 @@
+.journey-start {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(18px, 5vw, 68px);
+  padding: clamp(16px, 2.5vw, 30px);
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--gold);
+  border-radius: 12px;
+  background: var(--sheet);
+}
+.journey-start h2 { margin-top: 5px; }
+.journey-start form { min-width: 0; }
+.journey-search-row { display: flex; gap: 8px; margin-top: 5px; }
+.journey-search-row input { flex: 1; min-width: 0; }
+.journey-search-row button { flex: none; }
+.journey-results { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-block: 24px 16px; }
+.journey-results h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
+.journey-results span { color: var(--muted); }
+.journey-results .text-link { margin-left: auto; }
+.journey-results button { background: none; border: 0; }
+.journey-result-card { display: flex; flex-direction: column; min-width: 0; }
+.journey-result-card .place-card { flex: 1; border-radius: 10px 10px 0 0; }
+.journey-result-action { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 9px 18px; color: var(--dark-wine); font-size: .86rem; font-weight: 600; background: #f8efe4; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; }
+.journey-result-action svg:last-child { margin-left: auto; }
+.journey-result-action:hover { text-decoration: underline; }
+.journey-visit-facts { display: grid; gap: 6px; margin: 0 0 14px; }
+.journey-visit-facts div { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; border-bottom: 1px solid var(--soft-line); padding-block: 6px; }
+.journey-visit-facts dt, .journey-cost { color: var(--muted); font-size: .85rem; }
+.journey-visit-facts dd { margin: 0; font-weight: 600; }
+.journey-hero-cta { margin-top: 14px; }
+.journey-experiences { scroll-margin-top: 16px; }
+.journey-experiences .section-heading { align-items: center; }
+.journey-experiences .place-cover > .cover-fallback { min-height: 0; }
+.journey-cost { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.journey-local-list { display: grid; gap: 10px; }
+.journey-local-row {
+  display: grid; grid-template-columns: clamp(74px, 12vw, 160px) minmax(0, 1fr);
+  border-radius: 9px; border: 1px solid var(--line); overflow: hidden; background: var(--sheet);
+}
+.journey-local-row:hover { border-color: var(--gold); }
+.journey-local-row .place-cover { aspect-ratio: auto; }
+.journey-local-row .place-body { gap: 5px; padding: 12px; overflow-wrap: anywhere; }
+.journey-local-row .place-body h3 { font-size: clamp(1.2rem, 2.4vw, 1.65rem); }
+.journey-local-row .place-link { margin-top: 4px; }
+.journey-reading-nav a { display: inline-flex; align-items: center; min-height: 40px; }
+@media (max-width: 790px) {
+  .journey-start { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .journey-experiences .section-heading { align-items: flex-start; }
+}
+@media (max-width: 520px) {
+  .home-hero.journey-hero {
+    min-height: 395px; display: grid; align-content: space-between; align-items: start;
+    gap: 18px; padding: 24px 16px 14px;
+  }
+  .journey-hero .hero-copy { padding: 0; margin: 0; max-width: 100%; }
+  .journey-hero .hero-copy h1 { font-size: clamp(2.6rem, 9.7vw, 3.55rem); line-height: 1; }
+  .journey-hero .hero-kicker { margin-bottom: 16px; }
+  .journey-hero .hero-bottom { position: relative; inset: auto; flex-wrap: wrap; }
+  .journey-hero .hero-actions .button, .journey-hero .hero-caption { min-height: 44px; }
+  .journey-hero .slide-controls button { width: 44px; height: 44px; }
+  .journey-hero .hero-actions { margin-top: 14px; }
+  .journey-hero .hero-text { margin-top: 12px; }
+  .journey-featured .place-card { display: grid; grid-template-columns: 28% minmax(0, 1fr); }
+  .journey-featured .place-cover { min-height: 95px; aspect-ratio: auto; }
+  .journey-featured .place-cover .cover-fallback { min-height: 0; }
+  .journey-featured .place-body { gap: 5px; padding: 12px; }
+  .journey-featured .place-body h3 { font-size: 1.35rem; }
+  .journey-featured .place-body p { -webkit-line-clamp: 2; }
+  .journey-start .button, .journey-start input, .journey-filters .button, .journey-reading-nav a { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .journey-search-row { flex-direction: column; }
+  .journey-filters.filters { grid-template-columns: minmax(0, 1fr); }
+}

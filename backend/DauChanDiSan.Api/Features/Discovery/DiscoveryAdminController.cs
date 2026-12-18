@@ -49,7 +49,7 @@ public sealed class DiscoveryAdminController(DauChanDiSanDbContext db, SqlProced
                 .Select(x => x.ChuDeId).ToListAsync(ct),
             gioThamQuan = await db.GioThamQuans.AsNoTracking().Where(x => x.DiSanId == id).ToListAsync(ct),
             tuLieu = await db.TuLieuDiSans.AsNoTracking().Where(x => x.DiSanId == id).ToListAsync(ct),
-            media = await db.MediaDiSans.AsNoTracking().Where(x => x.DiSanId == id).ToListAsync(ct) });
+            media = await db.MediaDiSans.AsNoTracking().Where(x => x.DiSanId == id).OrderBy(x => x.ThuTu).ThenBy(x => x.MediaId).ToListAsync(ct) });
     }
 
     [HttpPost]
@@ -140,7 +140,11 @@ public sealed class DiscoveryAdminController(DauChanDiSanDbContext db, SqlProced
         var row = new MediaDiSan { DiSanId = id, AnhPath = input.AnhPath, VideoPath = input.VideoPath,
             ChuThich = input.ChuThich, ThuTu = input.ThuTu };
         db.MediaDiSans.Add(row);
-        await db.SaveChangesAsync(ct);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException e) when (e.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        {
+            throw new ApiFault(409, "Thứ tự này đã có trong thư viện. Hãy chọn số khác rồi gửi lại.");
+        }
         return StatusCode(201, new { row.MediaId });
     }
 

@@ -3,11 +3,15 @@ import { Bot, MessageCircle, Plus, Send, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, errorText } from '../../shared/api'
 import { today } from '../../shared/format'
+import { useResource } from '../../shared/hooks'
+import { LoadState } from '../../shared/ui'
+import { ProposalSave } from './ProposalSave'
+import type { Proposal } from './proposal'
 import './chat-trip.css'
 
 type Reference = { loai: string; id: number; tieuDe?: string; url?: string | null }
-type Reply = { tinNhanAiId: number; traLoi: string; nguon: Reference[]; diem: { ngay: number }[] }
-type Message = { id: number; user: boolean; text: string; link?: { to: string; label: string }; reply?: Reply; days?: number; departure?:string }
+type Reply = Proposal & { tinNhanAiId: number; traLoi: string; nguon: Reference[] }
+type Message = { id: number; user: boolean; text: string; link?: { to: string; label: string }; reply?: Reply }
 type Topic = { title: string; pattern: RegExp; answer: string; to: string; label: string }
 
 const topics: Topic[] = [
@@ -31,19 +35,9 @@ const tripSuggestions = [
 const words = (s: string) => s.toLowerCase().normalize('NFD')
   .replace(/\p{Diacritic}/gu, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ')
 
-function tripDays(text: string, fallback: number) {
-  const match = words(text).match(/\b(\d{1,2}|mot|hai|ba|bon|nam|sau|bay)\s+ngay\b/)
-  if (!match) return fallback
-  const spoken: Record<string, number> = { mot: 1, hai: 2, ba: 3, bon: 4, nam: 5, sau: 6, bay: 7 }
-  return Math.max(1, Math.min(14, spoken[match[1]] ?? Number(match[1])))
-}
-
-function dayAfter(start: string, offset: number) {
-  return new Date(Date.parse(start) + offset * 86400000).toISOString().slice(0, 10)
-}
-
 export function FloatingAssistant({ authenticated }: { authenticated: boolean }) {
   const [open, setOpen] = useState(false)
+  const status = useResource<{ daCauHinh: boolean }>(open && authenticated ? '/ai/trang-thai' : null)
   const [chatId, setChatId] = useState<number>()
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
@@ -98,6 +92,7 @@ export function FloatingAssistant({ authenticated }: { authenticated: boolean })
       return
     }
 
+    if (!status.data?.daCauHinh) { setDraft(question); return }
     const abort = new AbortController()
     request.current = abort
     setBusy(true)
@@ -114,38 +109,15 @@ export function FloatingAssistant({ authenticated }: { authenticated: boolean })
         setChatId(id)
       }
 
-      const count = tripDays(question, days)
       const reply = await api<Reply>('/ai/hoi-thoai/' + id + '/tin-nhan', 'POST',
-        { cauHoi: question, soNgay: count, ngayKhoiHanh:departure||null }, abort.signal)
+        { cauHoi: question, soNgay: days, ngayKhoiHanh: departure || null }, abort.signal)
       if (abort.signal.aborted) return
-      append(question, { text: reply.traLoi, reply, days: count, departure })
+      append(question, { text: reply.traLoi, reply })
       setDraft('')
     } catch (err) {
       if (!abort.signal.aborted) setError(errorText(err))
     } finally {
       if (!abort.signal.aborted) { setBusy(false); setPending(undefined) }
-      request.current = null
-    }
-  }
-
-  async function save(message: Message, start: string) {
-    const reply = message.reply
-    if (!reply?.diem.length || !start || request.current || saved[reply.tinNhanAiId]) return
-    const abort = new AbortController()
-    request.current = abort
-    setBusy(true)
-    setError(undefined)
-    try {
-      const length = Math.max(message.days ?? 1, ...reply.diem.map(p => p.ngay))
-      const trip = await api<{ hanhTrinhId: number }>('/hanh-trinh', 'POST', {
-        tinNhanAiId: reply.tinNhanAiId, tieuDe: 'Hành trình được trợ lý gợi ý',
-        ngayBatDau: start, ngayKetThuc: dayAfter(start, length - 1),
-      }, abort.signal)
-      if (!abort.signal.aborted) setSaved(current => ({ ...current, [reply.tinNhanAiId]: trip.hanhTrinhId }))
-    } catch (err) {
-      if (!abort.signal.aborted) setError(errorText(err))
-    } finally {
-      if (!abort.signal.aborted) setBusy(false)
       request.current = null
     }
   }
@@ -178,21 +150,17 @@ export function FloatingAssistant({ authenticated }: { authenticated: boolean })
                 ? <Link to={source.url} onClick={close}>{source.tieuDe ?? source.loai}</Link> : (source.tieuDe ?? source.loai)}
             </li>)}
           </ul>}
-          {!!message.reply?.diem.length && (saved[message.reply.tinNhanAiId]
-            ? <Link to={'/hanh-trinh?hanhTrinhId=' + saved[message.reply.tinNhanAiId]} onClick={close}>Mở hành trình vừa lưu</Link>
-            : <form className="dcds-chat-save" onSubmit={event => {
-              event.preventDefault()
-              void save(message, String(new FormData(event.currentTarget).get('start') ?? ''))
-            }}>
-              <label>Ngày khởi hành<input type="date" name="start" defaultValue={message.departure||today()} required /></label>
-              <button type="submit" disabled={busy}>Lưu vào hành trình</button>
-            </form>)}
+          {!!message.reply?.diem.length && <ProposalSave plan={message.reply} messageId={message.reply.tinNhanAiId}
+            title="Hành trình được trợ lý gợi ý" savedId={saved[message.reply.tinNhanAiId]} onOpen={close}
+            onSaved={id => setSaved(current => ({ ...current, [message.reply!.tinNhanAiId]: id }))} />}
         </article>)}
         {pending && <><p className="dcds-chat-bubble dcds-chat-user">{pending}</p>
           <p className="dcds-chat-bubble">Đang tìm dữ liệu hành trình…</p></>}
       </div>
       <form className="dcds-chat-compose" onSubmit={event => { event.preventDefault(); void send(draft) }}>
-        {error && <p className="dcds-chat-error" role="alert">{error}</p>}
+        <LoadState {...status} retry={status.reload} />
+        {status.data && !status.data.daCauHinh && <p role="status">Chưa cấu hình trợ lý lập lịch. Hướng dẫn sử dụng vẫn khả dụng. <button type="button" onClick={status.reload}>Kiểm tra lại</button></p>}
+        {error && <p className="dcds-chat-error" role="alert">{error} <button type="button" disabled={busy || !draft.trim()} onClick={() => void send(draft)}>Gửi lại</button></p>}
         <label>Khởi hành<input type="date" value={departure} onChange={e=>setDeparture(e.target.value)} /></label>
         <label>Số ngày mặc định
           <input type="number" min={1} max={14} value={days} disabled={busy}

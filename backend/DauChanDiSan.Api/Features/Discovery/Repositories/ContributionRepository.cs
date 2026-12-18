@@ -12,18 +12,21 @@ namespace DauChanDiSan.Api.Features.Discovery.Repositories;
 
 public sealed class ContributionRepository(DauChanDiSanDbContext db)
 {
+    public Task<List<ContributionCount>> CountsAsync(CancellationToken ct) => db.DongGopDiSans.AsNoTracking()
+        .GroupBy(x => x.TrangThai).Select(g => new ContributionCount(g.Key, g.Count())).ToListAsync(ct);
+
     public Task<PageResult<ContributionDto>> ListAsync(int? ownerId, string? status, int page, CancellationToken ct)
     {
         var rows = db.DongGopDiSans.AsNoTracking();
         if (ownerId is not null) rows = rows.Where(row => row.NguoiDungId == ownerId);
         if (status is not null) rows = rows.Where(row => row.TrangThai == status);
-        return rows.OrderByDescending(row => row.DongGopId).ToPageAsync(page, 20, ContributionDto.Projection, ct);
+        return rows.OrderByDescending(row => row.DongGopId).ToPageAsync(page, 20, ContributionDto.Projection(db.VwDiSanCongKhais), ct);
     }
 
     public async Task<ContributionDto> FindAsync(long id, int? ownerId, CancellationToken ct) =>
         await db.DongGopDiSans.AsNoTracking()
             .Where(row => row.DongGopId == id && (ownerId == null || row.NguoiDungId == ownerId))
-            .Select(ContributionDto.Projection).SingleOrDefaultAsync(ct)
+            .Select(ContributionDto.Projection(db.VwDiSanCongKhais)).SingleOrDefaultAsync(ct)
         ?? throw ApiFault.Missing("Không tìm thấy đóng góp.");
 
     public async Task<(ContributionDto Row, bool Created)> SubmitAsync(int ownerId, ContributionInput input, CancellationToken ct)
@@ -65,13 +68,14 @@ public sealed class ContributionRepository(DauChanDiSanDbContext db)
 
     public async Task WithdrawAsync(int ownerId, long id, CancellationToken ct)
     {
-        var row = await db.DongGopDiSans.SingleOrDefaultAsync(x => x.DongGopId == id && x.NguoiDungId == ownerId, ct)
+        var mine = db.DongGopDiSans.Where(x => x.DongGopId == id && x.NguoiDungId == ownerId);
+        // A concurrent moderator decision must never be overwritten after publication.
+        var changed = await mine.Where(x => x.TrangThai == "CHO_DUYET").ExecuteUpdateAsync(set => set
+            .SetProperty(x => x.TrangThai, "DA_RUT").SetProperty(x => x.CapNhatLucUtc, DateTime.UtcNow), ct);
+        if (changed != 0) return;
+        var status = await mine.Select(x => x.TrangThai).SingleOrDefaultAsync(ct)
             ?? throw ApiFault.Missing("Không tìm thấy đóng góp.");
-        if (row.TrangThai == "DA_RUT") return;
-        EnsurePending(row);
-        row.TrangThai = "DA_RUT";
-        row.CapNhatLucUtc = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        if (status != "DA_RUT") throw new ApiFault(409, "Đóng góp đã được xử lý và không thể rút.");
     }
 
     public async Task<ContributionDto> ReviewAsync(int adminId, long id, ReviewContributionInput input, CancellationToken ct)

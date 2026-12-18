@@ -1,0 +1,1 @@
+var e=[[`CHO_DUYET`,`Chờ duyệt`],[`DA_DUYET`,`Đã duyệt`],[`TU_CHOI`,`Từ chối`],[`DA_RUT`,`Đã rút`]],t=`/quan-tri/dong-gop-di-san/thong-ke`;export{e as n,t};

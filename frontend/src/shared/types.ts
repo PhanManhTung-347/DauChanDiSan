@@ -1,6 +1,6 @@
 export type Page<T> = { tong: number; trang: number; kichThuoc: number; muc: T[] }
 export type Role = 'THANH_VIEN' | 'QUAN_TRI' | 'KIEM_DUYET_VAN_HOA' | 'DOI_TAC'
-export type Profile = { nguoiDungId: number; hoTen: string; email?: string; emailDaXacMinh: boolean; choPhepCaNhanHoa: boolean; anhDaiDienPath?: string; vaiTro: Role[] }
+export type Profile = { nguoiDungId: number; firebaseUid: string; hoTen: string; email?: string; emailDaXacMinh: boolean; choPhepCaNhanHoa: boolean; anhDaiDienPath?: string; vaiTro: Role[] }
 export type Heritage = {
   diSanId: number; slug: string; ten: string; tomTat: string; noiDung?: string;
   tinhThanh: string; tinhThanhId: number; loaiDiSan: string; loaiDiSanId: number;
@@ -20,4 +20,4 @@ export type Experience = { traiNghiemId: number; slug: string; ten: string; moTa
 export type Trip = { hanhTrinhId: number; tieuDe: string; ngayBatDau: string; ngayKetThuc: string; trangThai: string; moTa?: string; phienBan?: string; anhBiaPath?: string; videoPath?: string }
 export type Contribution = { dongGopId: number; nguoiDungId: number; loai: string; tieuDe: string; noiDung: string; trangThai: string; lyDo?: string;
   anhPath?: string; diaChi?: string; viDo?: number; kinhDo?: number; diSanId?: number; diSanCongKhaiId?: number; tinhThanhId?: number;
-  loaiDiSanId?: number; urlNguon?: string; taoLucUtc: string }
+  loaiDiSanId?: number; urlNguon?: string; taoLucUtc: string; slugDiSan?: string; duyetLucUtc?: string }

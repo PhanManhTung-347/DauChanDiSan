@@ -1,7 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { BedDouble, BookOpen, CalendarDays, CirclePlus, Landmark, Sparkles, Utensils } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, qs } from '../../shared/api'
+import { api, ApiError, qs } from '../../shared/api'
+import { Pager } from '../../shared/Pager'
+import { ProposalSave } from './ProposalSave'
+import { addDays, parseProposal } from './proposal'
 import type { Heritage, Page, Trip } from '../../shared/types'
 import { Empty, Feedback, LoadState, PageTitle, ProtectedPhoto, Status } from '../../shared/ui'
 import { useAction, useResource } from '../../shared/hooks'
@@ -34,12 +37,6 @@ type Journal = {
 
 function dateDistance(first: string, second: string) {
   return Math.round((Date.parse(second) - Date.parse(first)) / 86400000)
-}
-
-function addDays(date: string, days: number) {
-  const time = Date.parse(date)
-  if (!Number.isFinite(time) || !Number.isInteger(days) || days < 0 || days >= 90) return ''
-  return new Date(time + days * 86400000).toISOString().slice(0, 10)
 }
 
 // Tải từng nhóm nhỏ, giữ các kết quả đã tải được khi một mục gặp lỗi.
@@ -162,8 +159,8 @@ const kinds = [
   { id: 'AN_UONG', name: 'Ăn uống', icon: Utensils },
 ] as const
 const units: Record<string, string> = { NGUOI_LUOT: 'người/lượt', PHONG_DEM: 'phòng/đêm', NGUOI_BUA: 'người/bữa' }
-const newStop = (option: StopOption, ngay: number): Stop =>
-  ({ key: crypto.randomUUID(), ngay, option, gio: '', ghiChu: '', soLuong: 1 })
+const newStop = (option: StopOption, ngay: number, key: string = crypto.randomUUID()): Stop =>
+  ({ key, ngay, option, gio: '', ghiChu: '', soLuong: 1 })
 
 function savedStop(point: SavedPoint, start: string): Stop[] {
   const id = point.diSanId ?? point.traiNghiemId ?? point.dichVuId
@@ -176,16 +173,19 @@ function savedStop(point: SavedPoint, start: string): Stop[] {
       viDo: point.viDo, kinhDo: point.kinhDo, giaVnd: point.donGiaVnd, donViTinh: point.donViTinhGia,
       laDuLieuDemo: point.laDuLieuDemo,
     },
-    gio: point.gioDuKien?.slice(0, 5) ?? '', ghiChu: point.ghiChu ?? '',
+    gio: point.gioDuKien?.slice(0, 8) ?? '', ghiChu: point.ghiChu ?? '',
     soLuong: point.soLuongTinhGia ?? 1,
   }]
 }
 
-function TripEditor({ detail, direct, places, onSaved, reloadTrip }: {
-  detail?: TripDetail; direct: number | null; places: ReadonlyMap<number, Heritage>
-  onSaved: (id: number) => void; reloadTrip: () => void
+function TripEditor({ detail, direct, places, onSaved, reloadTrip, resetEditor }: {
+  detail?: TripDetail; direct?: StopOption; places: ReadonlyMap<number, Heritage>
+  onSaved: (id: number) => void; reloadTrip: () => void; resetEditor: () => void
 }) {
-  const trip = detail?.hanhTrinh
+  // A check-in refresh must never silently rebase a dirty form onto somebody else's version.
+  const [baseline] = useState(detail)
+  const trip = baseline?.hanhTrinh
+  const [conflict, setConflict] = useState(false)
   const [start, setStart] = useState(trip?.ngayBatDau ?? today())
   const [end, setEnd] = useState(trip?.ngayKetThuc ?? today())
   const [draft, setDraft] = useState<Stop[]>()
@@ -197,15 +197,10 @@ function TripEditor({ detail, direct, places, onSaved, reloadTrip }: {
   const action = useAction()
   const options = useResource<{ muc: StopOption[]; coTrangSau: boolean }>(
     editing ? '/hanh-trinh/danh-muc-diem' + qs({ loai: kind, q: query, trang: page }) : null)
-  const directPlace = direct === null ? undefined : places.get(direct)
-
   const initial = useMemo(() => {
-    if (detail) return detail.diem.flatMap(point => savedStop(point, detail.hanhTrinh.ngayBatDau))
-    if (!directPlace) return []
-    return [{ key: 'initial-' + directPlace.diSanId, ngay: 1, gio: '', ghiChu: '', soLuong: 1,
-      option: { id: directPlace.diSanId, loai: 'DI_SAN', ten: directPlace.ten,
-        diaChi: directPlace.diaChi, viDo: directPlace.viDo, kinhDo: directPlace.kinhDo } } satisfies Stop]
-  }, [detail, directPlace])
+    if (baseline) return baseline.diem.flatMap(point => savedStop(point, baseline.hanhTrinh.ngayBatDau))
+    return direct ? [newStop(direct, 1, 'initial-' + direct.id)] : []
+  }, [baseline, direct])
   const stops = draft ?? initial
   const duration = Math.max(1, Math.min(90, (dateDistance(start, end) || 0) + 1))
   const activeDay = Math.min(day, duration)
@@ -260,7 +255,7 @@ function TripEditor({ detail, direct, places, onSaved, reloadTrip }: {
             ngay, thuTu, diSanId: option.loai === 'DI_SAN' ? option.id : null,
             traiNghiemId: option.loai === 'TRAI_NGHIEM' ? option.id : null,
             dichVuId: ['LUU_TRU', 'AN_UONG'].includes(option.loai) ? option.id : null,
-            gio: gio ? gio + ':00' : null, ghiChu: ghiChu.trim() || null,
+            gio: gio ? (gio.length === 5 ? gio + ':00' : gio) : null, ghiChu: ghiChu.trim() || null,
             donGiaVnd: priced ? option.giaVnd : null, soLuongTinhGia: priced ? soLuong : null,
             donViTinhGia: priced ? option.donViTinh : null,
           }
@@ -269,13 +264,19 @@ function TripEditor({ detail, direct, places, onSaved, reloadTrip }: {
           ngayBatDau: start, ngayKetThuc: end, diem }
         if (!data.tieuDe) throw new Error('Bạn hãy nhập tên hành trình.')
         const id = trip?.hanhTrinhId
-        const row = id
-          ? await api<{ hanhTrinhId: number }>('/hanh-trinh/' + id, 'PUT', {
-            ...data, phienBan: trip.phienBan, trangThai: fields.get('status'),
-            anhBiaPath: trip.anhBiaPath ?? null, videoPath: trip.videoPath ?? null,
-          })
-          : await api<{ hanhTrinhId: number }>('/hanh-trinh', 'POST', data)
-        onSaved(row.hanhTrinhId)
+        if (id && !trip.phienBan) { setConflict(true); throw new Error('Thiếu phiên bản của hành trình.') }
+        try {
+          const row = id
+            ? await api<{ hanhTrinhId: number }>('/hanh-trinh/' + id, 'PUT', {
+              ...data, phienBan: trip.phienBan, trangThai: fields.get('status'),
+              anhBiaPath: trip.anhBiaPath ?? null, videoPath: trip.videoPath ?? null,
+            })
+            : await api<{ hanhTrinhId: number }>('/hanh-trinh', 'POST', data)
+          onSaved(row.hanhTrinhId)
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 409) setConflict(true)
+          throw err
+        }
       }, 'Đã lưu hành trình.')
     }}>
       <h3>Thông tin chuyến đi</h3>
@@ -316,7 +317,7 @@ function TripEditor({ detail, direct, places, onSaved, reloadTrip }: {
                   {stop.ngay > duration && <option value={stop.ngay}>Ngày {stop.ngay} · ngoài lịch</option>}
                   {Array.from({ length: duration }, (_, i) => <option key={i} value={i + 1}>Ngày {i + 1}</option>)}
                 </select></label>
-                <label>Giờ<input type="time" value={stop.gio} onChange={event => patchStop(stop.key, { gio: event.target.value })} /></label>
+                <label>Giờ<input type="time" step={1} value={stop.gio} onChange={event => patchStop(stop.key, { gio: event.target.value })} /></label>
                 {stop.option.giaVnd != null && <label>
                   Số lượng ({units[stop.option.donViTinh ?? ''] ?? 'lượt'})
                   <input type="number" min={1} max={10000} required value={stop.soLuong}
@@ -334,7 +335,9 @@ function TripEditor({ detail, direct, places, onSaved, reloadTrip }: {
         })}
       </ol>
       <Feedback error={action.error} message={action.message} />
-      <button className="button primary" disabled={action.busy}>{action.busy ? 'Đang lưu…' : 'Lưu hành trình'}</button>
+      {conflict && <div className="form-stack"><p>Thay đổi của bạn chưa ghi đè bản đã lưu. Bạn có thể sao chép ghi chú trước khi tải lại.</p>
+        <button type="button" className="button outline" onClick={resetEditor}>Bỏ bản sửa và tải phiên bản mới nhất</button></div>}
+      <button className="button primary" disabled={action.busy || conflict}>{action.busy ? 'Đang lưu…' : 'Lưu hành trình'}</button>
     </form>
 
     {editing && <section className="surface form-stack dcds-trip-card" aria-label="Danh mục điểm đến">
@@ -378,12 +381,29 @@ function TripEditor({ detail, direct, places, onSaved, reloadTrip }: {
   </div>
 }
 
+function TripWorkspace({ selected, direct, places, resetEditor, onSaved }: {
+  selected: number | null; direct?: StopOption; places: ReadonlyMap<number, Heritage>
+  resetEditor: () => void; onSaved: (id: number) => void
+}) {
+  const detail = useResource<TripDetail>(selected ? '/hanh-trinh/' + selected : null)
+  return <><LoadState {...detail} retry={detail.reload} />
+    {(!selected || detail.data) && <TripEditor detail={detail.data} direct={direct} places={places}
+      onSaved={onSaved} reloadTrip={detail.reload} resetEditor={resetEditor} />}</>
+}
+
 export function TripsPage() {
   const [search, setSearch] = useSearchParams()
   const selected = Number(search.get('hanhTrinhId')) || null
-  const direct = Number(search.get('diSanId')) || null
-  const trips = useResource<Page<Trip>>('/hanh-trinh')
-  const detail = useResource<TripDetail>(selected ? '/hanh-trinh/' + selected : null)
+  const directKind = search.has('diSanId') ? 'DI_SAN' : 'DICH_VU'
+  const raw = selected ? null : search.get(directKind === 'DI_SAN' ? 'diSanId' : 'dichVuId')
+  const direct = raw && /^\d+$/.test(raw) && Number(raw) <= 2147483647 && Number(raw) > 0 ? Number(raw) : null
+  const directLookup = useResource<{ muc: StopOption[] }>(direct == null ? null :
+    '/hanh-trinh/danh-muc-diem' + qs({ loai: directKind, id: direct }))
+  const directOption = directLookup.data?.muc.find(row => row.id === direct &&
+    (directKind === 'DI_SAN' ? row.loai === 'DI_SAN' : row.loai === 'LUU_TRU' || row.loai === 'AN_UONG'))
+  const [tripPage, setTripPage] = useState(1)
+  const trips = useResource<Page<Trip>>('/hanh-trinh' + qs({ trang: tripPage }))
+  const [savedTrip, setSavedTrip] = useState<number>()
   const catalog = useResource<Page<Heritage>>('/di-san?kichThuoc=100')
   const places = useMemo(() => new Map((catalog.data?.muc ?? []).map(row => [row.diSanId, row])), [catalog.data])
   const [revision, setRevision] = useState(0)
@@ -407,28 +427,28 @@ export function TripsPage() {
         <small><CalendarDays size={14} /> {vnDate(trip.ngayBatDau)} – {vnDate(trip.ngayKetThuc)}</small>
         <Status value={trip.trangThai} />
       </button>)}
+      {trips.data && <Pager page={trips.data.trang} total={trips.data.tong} size={trips.data.kichThuoc}
+        change={setTripPage} label="Trang hành trình của tôi" />}
     </aside>
     <div>
-      <LoadState {...detail} retry={detail.reload} />
-      {(!selected || detail.data) && <TripEditor key={(selected ?? 'new') + '-' + (direct ?? '') + '-' + revision}
-        detail={detail.data} direct={direct} places={places} reloadTrip={detail.reload} onSaved={id => {
-          if (selected !== id) setSearch({ hanhTrinhId: String(id) })
-          else {
-            // Làm mới phiên bản và form sau khi API trả kết quả.
-            detail.reload()
-          }
+      {savedTrip && savedTrip === selected && <Feedback message="Đã lưu hành trình." />}
+      <LoadState {...directLookup} retry={directLookup.reload} />
+      {raw !== null && (!direct || directLookup.data && !directOption) && <Empty title="Điểm đến không hợp lệ hoặc không còn trong danh mục.">
+        <Link to="/hanh-trinh" className="text-link">Chọn điểm khác cho chuyến đi</Link></Empty>}
+      {(raw === null || directOption) && <TripWorkspace key={[selected, directKind, direct, revision].join('-')}
+        selected={selected} direct={directOption} places={places} resetEditor={() => { setSavedTrip(undefined); setRevision(v => v + 1) }} onSaved={id => {
+          setSavedTrip(id)
+          if (selected !== id) { setTripPage(1); setSearch({ hanhTrinhId: String(id) }) }
+          setRevision(v => v + 1)
           trips.reload()
         }} />}
     </div>
   </div></>
 }
 
-function suggestedEnd(value: string) {
-  try {
-    const plan = JSON.parse(value) as { diem?: { ngay: number }[] }
-    const days = Math.max(1, ...(plan.diem ?? []).map(point => point.ngay))
-    return addDays(today(), days - 1) || today()
-  } catch { return today() }
+function SavedProposal({ value, ...props }: { value: string; messageId: number; title: string; savedId?: number; onSaved: (id: number) => void }) {
+  const plan = parseProposal(value)
+  return plan ? <ProposalSave plan={plan} {...props} /> : <Feedback error="Đề xuất cũ không có lịch hợp lệ để lưu." />
 }
 
 type Chat = { hoiThoaiId: number; tieuDe: string; daLuuTru?: boolean }
@@ -436,11 +456,13 @@ type Message = { tinNhanAiId: number; vai: string; noiDung: string; deXuatHanhTr
 export function AssistantPage() {
   const status = useResource<{ daCauHinh: boolean }>('/ai/trang-thai')
   const chats = useResource<Chat[]>('/ai/hoi-thoai')
+  const [saved, setSaved] = useState<Record<number, number>>({})
   const [chat, setChat] = useState<number>()
   const log = useResource<{ hoiThoai: Chat; tinNhan: Message[] }>(chat ? '/ai/hoi-thoai/' + chat : null)
   const action = useAction()
   return <><PageTitle eyebrow="SỔ TAY ĐƯỜNG ĐI" title="Trợ lý hành trình" text="Tìm gợi ý từ tư liệu di sản và lưu thành kế hoạch." />
-    {status.data && !status.data.daCauHinh && <p className="feedback">Trợ lý chưa được cấu hình. Bạn có thể mở hội thoại mẫu và lưu đề xuất có sẵn.</p>}
+    <LoadState {...status} retry={status.reload} />
+    {status.data && !status.data.daCauHinh && <p className="feedback">Trợ lý chưa được cấu hình. Bạn có thể mở hội thoại và lưu đề xuất có sẵn. <button type="button" onClick={status.reload}>Kiểm tra lại</button></p>}
     <div className="detail-columns reverse"><section className="surface"><h2>Hội thoại</h2><LoadState {...chats} retry={chats.reload} />
       <form className="form-stack" onSubmit={e => {e.preventDefault(); const f = new FormData(e.currentTarget)
         void action.run(async () => { const row = await api<Chat>('/ai/hoi-thoai', 'POST', { tieuDe: f.get('title') }); setChat(row.hoiThoaiId); chats.reload() })}}>
@@ -451,13 +473,12 @@ export function AssistantPage() {
       {chat ? <><h2>{log.data?.hoiThoai.tieuDe ?? 'Nội dung hội thoại'}</h2>{log.data?.tinNhan.map(m => <article className="record" key={m.tinNhanAiId}>
         <small>{m.vai === 'ASSISTANT' ? 'TRỢ LÝ' : 'BẠN'}</small><p className="prose">{m.noiDung}</p>
         {m.nguon.map((n,i) => <p key={i}>{n.urlKhiTrich && /^https?:\/\//.test(n.urlKhiTrich) ? <a href={n.urlKhiTrich} target="_blank" rel="noreferrer">{n.tieuDeKhiTrich}</a> : n.tieuDeKhiTrich}</p>)}
-        {m.deXuatHanhTrinhJson && <form className="inline" onSubmit={e => {e.preventDefault(); const f = new FormData(e.currentTarget)
-          void action.run(() => api('/hanh-trinh', 'POST', { tinNhanAiId: m.tinNhanAiId, tieuDe: f.get('title'), ngayBatDau: f.get('start'), ngayKetThuc: f.get('end') }), 'Đã thêm vào hành trình.')}}>
-          <label>Tên hành trình<input name="title" defaultValue={log.data?.hoiThoai.tieuDe} required /></label><label>Bắt đầu<input type="date" name="start" defaultValue={today()} required /></label>
-          <label>Kết thúc<input type="date" name="end" defaultValue={suggestedEnd(m.deXuatHanhTrinhJson)} required /></label><button className="button outline" disabled={action.busy}>Lưu đề xuất</button></form>}
+        {m.deXuatHanhTrinhJson && <SavedProposal value={m.deXuatHanhTrinhJson} messageId={m.tinNhanAiId}
+          title={log.data?.hoiThoai.tieuDe ?? 'Hành trình được trợ lý gợi ý'} savedId={saved[m.tinNhanAiId]}
+          onSaved={id => setSaved(current => ({ ...current, [m.tinNhanAiId]: id }))} />}
       </article>)}
       <form className="form-stack" onSubmit={e => {e.preventDefault(); const form = e.currentTarget; const f = new FormData(form)
-        void action.run(async () => { await api(`/ai/hoi-thoai/${chat}/tin-nhan`, 'POST', { cauHoi: f.get('question'), soNgay: Number(f.get('days')), ngayKhoiHanh: f.get('departure')||null }); form.reset(); log.reload() }, '')}}>
+        void action.run(async () => { await api(`/ai/hoi-thoai/${chat}/tin-nhan`, 'POST', { cauHoi: f.get('question'), soNgay: Number(f.get('days')), ngayKhoiHanh: f.get('departure')||null }); (form.elements.namedItem('question') as HTMLTextAreaElement).value = ''; log.reload() }, '')}}>
         <label>Câu hỏi<textarea name="question" rows={3} required maxLength={2500} placeholder="Gợi ý cho tôi một ngày khám phá Hội An" /></label>
         <label>Ngày khởi hành<input type="date" name="departure" defaultValue={today()}/></label>
         <label>Số ngày<input type="number" name="days" min={1} max={14} defaultValue={1} required /></label>

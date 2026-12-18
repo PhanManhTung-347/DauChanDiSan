@@ -13,23 +13,48 @@ namespace DauChanDiSan.Api.Features.Accounts;
 [ApiController, Route("api/nhiem-vu"), Authorize(Policy = Roles.Account)]
 public sealed class MissionsController(DauChanDiSanDbContext db, SqlProcedures sql, CurrentUser user) : ControllerBase
 {
-    [HttpGet, AllowAnonymous]
-    public async Task<IActionResult> List(CancellationToken ct)
+    [HttpGet, AllowAnonymous, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> List(CancellationToken ct) => Ok(await sql.QueryAsync("""
+        SELECT n.NhiemVuId,n.HuyHieuId,n.DiSanId,n.LoaiDiSanId,n.Loai,n.Ten,n.MoTa,n.SoDiSanCanDat,
+               n.BatDauUtc,n.KetThucUtc,n.CongKhai,d.Slug AS SlugBaiDoc,h.Ten AS TenHuyHieu,
+               l.Ten AS TenLoaiDiSan,q.SoCauHoi,
+               CASE WHEN b.NhiemVuId IS NULL OR n.HuyHieuId IS NOT NULL
+                    THEN COALESCE(p.MucTieu,n.SoDiSanCanDat,q.SoCauHoi) END AS MucTieu,
+               CASE WHEN @User IS NULL OR (b.NhiemVuId IS NOT NULL AND n.HuyHieuId IS NULL) THEN NULL
+                    WHEN n.Loai='DEM_DI_SAN' AND p.HoanThanhLucUtc IS NULL THEN c.SoDiemDen
+                    ELSE COALESCE(p.SoDaDat,0) END AS SoDaDat,
+               p.HoanThanhLucUtc,CAST(IIF(s.Diem IS NULL,0,1) AS bit) AS DaNhanDiem
+        FROM dbo.NhiemVu n
+        LEFT JOIN dbo.BaiKiemTraDiSan b ON b.NhiemVuId=n.NhiemVuId
+        LEFT JOIN dbo.vw_DiSanCongKhai d ON d.DiSanId=b.DiSanId AND d.DiSanId=n.DiSanId
+        LEFT JOIN dbo.HuyHieu h ON h.HuyHieuId=n.HuyHieuId
+        LEFT JOIN dbo.LoaiDiSan l ON l.LoaiDiSanId=n.LoaiDiSanId
+        LEFT JOIN dbo.TienDoNhiemVu p ON p.NhiemVuId=n.NhiemVuId AND p.NguoiDungId=@User
+        LEFT JOIN dbo.DiemDiSan s ON s.DiSanId=b.DiSanId AND s.NguoiDungId=@User
+        OUTER APPLY (SELECT COUNT(*) AS SoCauHoi FROM dbo.CauHoiNhiemVu WHERE NhiemVuId=n.NhiemVuId) q
+        -- Match usp_CapNhatTienDoNhiemVu without issuing rewards on GET (including newly opened missions).
+        OUTER APPLY (SELECT COUNT(DISTINCT k.DiSanId) AS SoDiemDen FROM dbo.CheckInDiSan k
+            JOIN dbo.DiSan ds ON ds.DiSanId=k.DiSanId
+            WHERE n.Loai='DEM_DI_SAN' AND k.NguoiDungId=@User AND k.ThoiGianUtc>=n.BatDauUtc
+              AND (n.KetThucUtc IS NULL OR k.ThoiGianUtc<n.KetThucUtc)
+              AND (n.LoaiDiSanId IS NULL OR ds.LoaiDiSanId=n.LoaiDiSanId)) c
+        WHERE n.CongKhai=1 AND n.BatDauUtc<=SYSUTCDATETIME() AND (n.KetThucUtc IS NULL OR n.KetThucUtc>SYSUTCDATETIME())
+          AND (b.NhiemVuId IS NULL OR (d.Slug IS NOT NULL AND n.Loai='QUIZ'))
+        ORDER BY n.NhiemVuId;
+        """, ct, ("User", user.OptionalId)));
+
+    // A reading quiz is submitted as one attempt (points and optional badge). Do not let the
+    // individual-question route bypass that boundary, even if someone knows its question IDs.
+    private async Task RequireStandalone(int missionId, CancellationToken ct)
     {
-        var now = DateTime.UtcNow;
-        var missions = await db.NhiemVus.AsNoTracking().Where(x => x.CongKhai && x.BatDauUtc <= now
-                && (x.KetThucUtc == null || x.KetThucUtc > now)).OrderBy(x => x.NhiemVuId).ToListAsync(ct);
-        var links = (await sql.QueryAsync("""
-            SELECT b.NhiemVuId,d.Slug FROM dbo.BaiKiemTraDiSan b LEFT JOIN dbo.vw_DiSanCongKhai d ON d.DiSanId=b.DiSanId;
-            """, ct)).ToDictionary(row => (int)row["NhiemVuId"]!, row => row["Slug"] as string);
-        return Ok(missions.Where(x => !links.ContainsKey(x.NhiemVuId) || links[x.NhiemVuId] is not null)
-            .Select(x => new { x.NhiemVuId, x.HuyHieuId, x.DiSanId, x.LoaiDiSanId, x.Loai, x.Ten, x.MoTa,
-                x.SoDiSanCanDat, x.BatDauUtc, x.KetThucUtc, x.CongKhai, slugBaiDoc = links.GetValueOrDefault(x.NhiemVuId) }));
+        if ((await sql.QueryAsync("SELECT 1 FROM dbo.BaiKiemTraDiSan WHERE NhiemVuId=@Id;", ct, ("Id", missionId))).Count > 0)
+            throw ApiFault.Missing("Hãy mở bài kiểm tra từ trang di sản công khai.");
     }
 
     [HttpGet("{id:int}/cau-hoi"), AllowAnonymous]
     public async Task<IActionResult> Questions(int id, CancellationToken ct)
     {
+        await RequireStandalone(id, ct);
         var now = DateTime.UtcNow;
         if (!await db.NhiemVus.AnyAsync(x => x.NhiemVuId == id && x.CongKhai && x.Loai == "QUIZ"
                 && x.BatDauUtc <= now && (x.KetThucUtc == null || x.KetThucUtc > now), ct))
@@ -41,14 +66,24 @@ public sealed class MissionsController(DauChanDiSanDbContext db, SqlProcedures s
     }
 
     [HttpPost("cau-hoi/{id:int}/tra-loi")]
-    public async Task<IActionResult> Submit(int id, QuizSubmission input, CancellationToken ct) =>
-        Ok((await sql.RunAsync("dbo.usp_NopCauTraLoi", ct, ("NguoiDungId", user.Id),
-            ("CauHoiId", id), ("LuaChonId", input.LuaChonId))).Single());
+    public async Task<IActionResult> Submit(int id, QuizSubmission input, CancellationToken ct)
+    {
+        var question = await db.CauHoiNhiemVus.Where(q => q.CauHoiId == id)
+            .Select(q => new { q.NhiemVuId, q.GiaiThich }).SingleOrDefaultAsync(ct) ?? throw ApiFault.Missing("Không tìm thấy câu hỏi.");
+        await RequireStandalone(question.NhiemVuId, ct);
+        var result = (await sql.RunAsync("dbo.usp_NopCauTraLoi", ct, ("NguoiDungId", user.Id),
+            ("CauHoiId", id), ("LuaChonId", input.LuaChonId))).Single();
+        result["GiaiThich"] = question.GiaiThich;
+        return Ok(result);
+    }
 
     [HttpPost("{id:int}/tien-do")]
-    public async Task<IActionResult> Progress(int id, CancellationToken ct) =>
-        Ok((await sql.RunAsync("dbo.usp_CapNhatTienDoNhiemVu", ct, ("NguoiDungId", user.Id),
+    public async Task<IActionResult> Progress(int id, CancellationToken ct)
+    {
+        await RequireStandalone(id, ct);
+        return Ok((await sql.RunAsync("dbo.usp_CapNhatTienDoNhiemVu", ct, ("NguoiDungId", user.Id),
             ("NhiemVuId", id))).Single());
+    }
 
     [HttpGet("huy-hieu/toi")]
     public async Task<IActionResult> Badges(CancellationToken ct) =>

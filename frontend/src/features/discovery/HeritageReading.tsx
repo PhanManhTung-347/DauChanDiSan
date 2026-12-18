@@ -21,7 +21,7 @@ export function Stars({ value }: { value: number }) {
 }
 
 type Review = { tenNguoiViet: string; soSao: number; noiDung?: string; taoLucUtc: string; anhPath?: string; videoPath?: string }
-type Eligibility = { daCheckIn: boolean; danhGia?: { soSao: number; noiDung?: string; congKhai: boolean } }
+type Eligibility = { daCheckIn: boolean; danhGia?: Pick<Review, 'soSao' | 'noiDung' | 'anhPath' | 'videoPath'> & { congKhai: boolean } }
 export function VisitorReviews({ id, slug }: { id: number; slug: string }) {
   const { profile } = useSession()
   const [page, setPage] = useState(1)
@@ -39,51 +39,62 @@ export function VisitorReviews({ id, slug }: { id: number; slug: string }) {
     </article>)}
     {(page>1 || list.data?.length===20) && <div className="pager"><button className="button outline" disabled={page===1} onClick={() => setPage(page-1)}>Trang trước</button>
       <span>Trang {page}</span><button className="button outline" disabled={list.data?.length!==20} onClick={() => setPage(page+1)}>Trang sau</button></div>}
-    {!profile && <Link className="text-link" to="/dang-nhap" state={{from:'/di-san/'+slug}}>Đăng nhập để đánh giá</Link>}
+    {!profile && <Link className="text-link" to="/dang-nhap" state={{from:'/di-san/'+slug+'#danh-gia'}}>Đăng nhập để đánh giá</Link>}
     {profile && <LoadState {...eligibility} retry={eligibility.reload} />}
     {eligibility.data && !eligibility.data.daCheckIn && <Link className="text-link" to={'/check-in?diSanId='+id}>Check-in để mở quyền đánh giá</Link>}
     {old?.congKhai === false && <p>Đánh giá của bạn đang được ẩn bởi bộ phận kiểm duyệt.</p>}
     {eligibility.data?.daCheckIn && old?.congKhai !== false && <form key={(old?.soSao ?? 0)+(old?.noiDung ?? '')} className="form-stack block" onSubmit={e => {
       e.preventDefault(); const f = new FormData(e.currentTarget)
       void action.run(async () => {
-        await api(endpoint,'PUT',{soSao:Number(f.get('score')),noiDung:String(f.get('text')).trim() || null})
+        await api(endpoint, 'PUT', { soSao: Number(f.get('score')), noiDung: String(f.get('text')).trim() || null,
+          goAnh: f.has('removePhoto'), goVideo: f.has('removeVideo') })
         eligibility.reload();list.reload()
       },'Đã lưu đánh giá.')
     }}><fieldset className="question"><legend>Điểm đánh giá</legend><div className="star-options">{[1,2,3,4,5].map(n =>
       <label key={n}><input name="score" type="radio" value={n} defaultChecked={old?.soSao===n} required /><Star size={19} /> {n}</label>)}</div></fieldset>
       <label>Nhận xét<textarea name="text" rows={3} maxLength={1000} defaultValue={old?.noiDung} placeholder="Điều gì đọng lại sau chuyến đi?" /></label>
+      {old?.anhPath && <label className="check"><input type="checkbox" name="removePhoto"/> Gỡ ảnh khỏi đánh giá khi lưu</label>}
+      {old?.videoPath && <label className="check"><input type="checkbox" name="removeVideo"/> Gỡ video khỏi đánh giá khi lưu</label>}
       <button className="button primary" disabled={action.busy}>{old?'Cập nhật đánh giá':'Gửi đánh giá'}</button></form>}
     <Feedback error={action.error} message={action.message} />
   </section>
 }
 
-type Quiz = { diemThuong: number; daNhanDiem: boolean; cauHoi: { cauHoiId: number; noiDung: string; luaChon: { luaChonId: number; noiDung: string }[] }[] }
-type Grade = { soDung: number; tong: number; dat: boolean; diemCong: number; chiTiet: { cauHoiId: number; dung: boolean; giaiThich?: string }[] }
+type Quiz = { diemThuong: number; daNhanDiem: boolean; tenHuyHieu?: string; daNhanHuyHieu: boolean; soDaDat: number;
+  cauHoi: { cauHoiId: number; noiDung: string; luaChon: { luaChonId: number; noiDung: string }[] }[] }
+type Grade = { soDung: number; tong: number; dat: boolean; diemCong: number; huyHieuMoi: boolean;
+  chiTiet: { cauHoiId: number; luaChonId: number; dung: boolean; giaiThich?: string }[] }
 export function OptionalQuiz({ id, slug }: { id: number; slug: string }) {
   const { profile } = useSession()
+  return <ReadingQuiz key={`${id}-${profile?.nguoiDungId ?? 'guest'}`} id={id} slug={slug} member={!!profile} />
+}
+function ReadingQuiz({ id, slug, member }: { id: number; slug: string; member: boolean }) {
   const endpoint = `/di-san/${id}/bai-kiem-tra`
   const quiz = useResource<Quiz>(endpoint), action = useAction()
   const [grade,setGrade] = useState<Grade>()
   if (quiz.data?.cauHoi.length === 0) return null
   return <section className="surface article-section quiz-section" id="bai-kiem-tra"><p className="eyebrow"><BookOpen size={16} /> TỰ CHỌN</p>
     <h2>Thử nhớ câu chuyện</h2><LoadState {...quiz} retry={quiz.reload} />
-    {quiz.data && <><p>Bạn có thể bỏ qua. Trả lời đúng ít nhất hai phần ba số câu để nhận <strong>{quiz.data.diemThuong} điểm di sản</strong> lần đầu.</p>
+    {quiz.data && <><p>Bạn có thể bỏ qua. Trong một lượt, trả lời đúng ít nhất {Math.ceil(quiz.data.cauHoi.length * 2 / 3)}/{quiz.data.cauHoi.length} câu để nhận <strong>{quiz.data.diemThuong} điểm di sản</strong> lần đầu.</p>
       {quiz.data.daNhanDiem && <span className="badge">Đã nhận điểm cho di sản này</span>}
+      {quiz.data.tenHuyHieu ? <><p>Để nhận huy hiệu <strong>{quiz.data.tenHuyHieu}</strong>, hãy trả lời đúng từng câu ít nhất một lần. Bạn có thể tích lũy qua nhiều lượt.</p>
+        {member && <p>Tiến độ: {quiz.data.soDaDat}/{quiz.data.cauHoi.length} câu từng trả lời đúng. {quiz.data.daNhanHuyHieu && 'Bạn đã có huy hiệu này.'}</p>}</>
+        : <p>Bài này chỉ tích điểm, không cấp huy hiệu.</p>}
       <details><summary>Làm bài kiểm tra</summary>
-        {profile ? <form className="form-stack block" onSubmit={e => {
+        {member ? <form className="form-stack block" onChange={() => setGrade(undefined)} onSubmit={e => {
           e.preventDefault(); const f = new FormData(e.currentTarget)
           const traLoi = quiz.data!.cauHoi.map(q => ({ cauHoiId:q.cauHoiId, luaChonId:Number(f.get(String(q.cauHoiId))) }))
           void action.run(async () => { setGrade(await api<Grade>(endpoint,'POST',{traLoi}));quiz.reload() },'')
         }}>
           {quiz.data.cauHoi.map((q,i) => {
             const answered=grade?.chiTiet.find(x=>x.cauHoiId===q.cauHoiId)
-            return <fieldset className="question" key={q.cauHoiId}><legend>{i+1}. {q.noiDung}</legend>{q.luaChon.map(o =>
+            return <fieldset className="question" key={q.cauHoiId} disabled={action.busy}><legend>{i+1}. {q.noiDung}</legend>{q.luaChon.map(o =>
               <label key={o.luaChonId}><input name={String(q.cauHoiId)} value={o.luaChonId} type="radio" required /> {o.noiDung}</label>)}
-              {answered && <small>{answered.dung ? 'Đúng' : 'Chưa đúng'} · {answered.giaiThich}</small>}</fieldset>
+              {answered && <small><strong>{answered.dung ? 'Đúng.' : 'Chưa đúng.'}</strong> {answered.giaiThich}</small>}</fieldset>
           })}
           <button className="button primary" disabled={action.busy}>Nộp bài kiểm tra</button>
           <Feedback error={action.error} message={grade ? `${grade.soDung}/${grade.tong} câu đúng · ${grade.dat ?
-            grade.diemCong ? 'Cộng ' + grade.diemCong + ' điểm.' : 'Đạt. Bạn đã nhận điểm trước đó.' : 'Chưa đạt. Bạn có thể thử lại.'}` : undefined} />
+            grade.diemCong ? 'Cộng ' + grade.diemCong + ' điểm.' : 'Đạt. Bạn đã nhận điểm trước đó.' : 'Lượt này chưa đạt điểm. Bạn có thể thử lại.'}${grade.huyHieuMoi ? ' Đã nhận huy hiệu ' + quiz.data.tenHuyHieu + '.' : ''}` : undefined} />
         </form> : <Link className="button outline block" to="/dang-nhap" state={{from:'/di-san/'+slug+'#bai-kiem-tra'}}>Đăng nhập để làm bài</Link>}
       </details></>}
   </section>
