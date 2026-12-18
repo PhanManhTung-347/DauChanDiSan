@@ -1,0 +1,1 @@
+var e=e=>e.normalize(`NFD`).replace(/\p{M}/gu,``).toLowerCase().replaceAll(`đ`,`d`).trim();export{e as t};
