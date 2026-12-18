@@ -17,4 +17,4 @@ public sealed record AssistantHistory(long TinNhanAiId, string Vai, string NoiDu
 public sealed record AssistantSource(string Loai, int Id, string? TieuDe, string? NoiDung, string? Url);
 public sealed record AssistantReference(string Loai, int Id, string? TieuDe, string? Url);
 public sealed record AssistantResponse(long TinNhanAiId, string TraLoi, IReadOnlyList<AssistantReference> Nguon,
-    IReadOnlyList<TripPoint> Diem);
+    IReadOnlyList<TripPoint> Diem, DateOnly? NgayKhoiHanh, int SoNgay);

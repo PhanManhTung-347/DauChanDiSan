@@ -1,20 +1,13 @@
 import type { User } from 'firebase/auth'
 
 let firebaseUser: User | null = null
-let demo: { uid: string; key: string } | null = null
-
-export function setCredential(user: User | null, dev: typeof demo = null) {
+export function setCredential(user: User | null) {
   firebaseUser = user
-  demo = dev
 }
 
 async function request(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers)
   if (firebaseUser) headers.set('Authorization', 'Bearer ' + await firebaseUser.getIdToken())
-  if (demo && import.meta.env.DEV) {
-    headers.set('X-Dev-Uid', demo.uid)
-    headers.set('X-Dev-Key', demo.key)
-  }
   return fetch(path, { ...init, headers })
 }
 
@@ -58,8 +51,13 @@ export async function upload(file: File): Promise<string> {
   return result.path
 }
 
-export async function privateMedia(path: string, signal: AbortSignal) {
-  const result = await request(mediaUrl(path), { signal })
+export function privateMedia(path: string, signal: AbortSignal) {
+  return fetchMedia(mediaUrl(path), signal)
+}
+
+export async function fetchMedia(url: string, signal: AbortSignal) {
+  if (!url.startsWith('/') || url.startsWith('//')) throw new ApiError(400, 'Địa chỉ tệp không hợp lệ.')
+  const result = await request(url, { signal })
   if (!result.ok) throw new ApiError(result.status, 'Ảnh chưa khả dụng.')
   return result.blob()
 }

@@ -47,6 +47,9 @@ public sealed class ContributionAdminController(ContributionRepository contribut
         [Range(1, 5000)] int trang = 1, CancellationToken ct = default) =>
         contributions.ListAsync(null, trangThai, trang, ct);
 
+    [HttpGet("thong-ke")]
+    public Task<List<ContributionCount>> Counts(CancellationToken ct) => contributions.CountsAsync(ct);
+
     [HttpGet("{id:long}")]
     public Task<ContributionDto> Detail(long id, CancellationToken ct) => contributions.FindAsync(id, null, ct);
 

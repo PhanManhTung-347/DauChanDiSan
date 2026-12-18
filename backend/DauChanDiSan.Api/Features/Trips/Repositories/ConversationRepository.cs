@@ -61,7 +61,7 @@ public sealed class ConversationRepository(DauChanDiSanDbContext db, SqlProcedur
     }
 
     public async Task<long> SaveTurnAsync(int userId, long id, long? previousId, string question,
-        GeminiResult result, CancellationToken ct, string nhaCungCap = "GEMINI")
+        GeminiResult result, CancellationToken ct, string nhaCungCap = "GEMINI", ProposalSchedule? schedule = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var conversation = await sql.QueryAsync("""
@@ -76,7 +76,8 @@ public sealed class ConversationRepository(DauChanDiSanDbContext db, SqlProcedur
         await sql.RunAsync("dbo.usp_LuuTinNhanGemini", ct, ("NguoiDungId", userId), ("HoiThoaiId", id),
             ("Vai", "USER"), ("NoiDung", question), ("TraKetQua", false));
         var reply = result.Reply;
-        var plan = reply.Diem.Count == 0 ? null : TripPlanJson.Encode(reply.Diem);
+        var plan = reply.Diem.Count == 0 ? null : schedule is null ? TripPlanJson.Encode(reply.Diem)
+            : JsonSerializer.Serialize(new { diem = reply.Diem, schedule.NgayKhoiHanh, schedule.SoNgay, schedule.SoNguoi, schedule.NganSachVnd }, Json);
         var saved = (await sql.RunAsync("dbo.usp_LuuTinNhanGemini", ct, ("NguoiDungId", userId), ("HoiThoaiId", id),
             ("Vai", "ASSISTANT"), ("NoiDung", reply.TraLoi.Trim()), ("NhaCungCap", nhaCungCap), ("MaMoHinh", result.Model),
             ("TokenVao", result.InputTokens), ("TokenRa", result.OutputTokens), ("DeXuatHanhTrinhJson", plan),

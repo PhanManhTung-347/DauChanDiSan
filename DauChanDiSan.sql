@@ -936,23 +936,33 @@ BEGIN
     SET @YeuCauId = NULL;
     IF @LichTraiNghiemId IS NULL OR @MaYeuCau IS NULL OR @SoNguoi IS NULL OR @SoNguoi NOT BETWEEN 1 AND 500
         THROW 51120, N'Thiếu mã yêu cầu, lịch hoặc số người không hợp lệ.', 1;
-    DECLARE @LichCu int, @SoNguoiCu smallint, @TraiNghiemId int, @Gia decimal(12,0);
+    DECLARE @LichCu int, @SoNguoiCu smallint, @GhiChuCu nvarchar(500), @TraiNghiemId int, @Gia decimal(12,0), @SucChua int, @DaGiu int;
     BEGIN TRAN;
     IF NOT EXISTS (SELECT 1 FROM dbo.NguoiDung WITH (UPDLOCK,HOLDLOCK) WHERE NguoiDungId = @NguoiDungId AND HoatDong = 1)
         THROW 51103, N'Tài khoản không tồn tại hoặc không hoạt động.', 1;
-    SELECT @YeuCauId = YeuCauId, @LichCu = LichTraiNghiemId, @SoNguoiCu = SoNguoi
+    SELECT @YeuCauId = YeuCauId, @LichCu = LichTraiNghiemId, @SoNguoiCu = SoNguoi, @GhiChuCu = GhiChu
     FROM dbo.YeuCauThamGia WHERE NguoiDungId = @NguoiDungId AND MaYeuCau = @MaYeuCau;
-    IF @YeuCauId IS NOT NULL AND (@LichCu <> @LichTraiNghiemId OR @SoNguoiCu <> @SoNguoi)
+    IF @YeuCauId IS NOT NULL AND (@LichCu <> @LichTraiNghiemId OR @SoNguoiCu <> @SoNguoi
+        OR (@GhiChuCu IS NULL AND @GhiChu IS NOT NULL) OR (@GhiChuCu IS NOT NULL AND @GhiChu IS NULL)
+        OR DATALENGTH(@GhiChuCu) <> DATALENGTH(@GhiChu)
+        OR CONVERT(varbinary(1000), @GhiChuCu) <> CONVERT(varbinary(1000), @GhiChu))
         THROW 51121, N'Mã yêu cầu đã dùng cho nội dung khác.', 1;
     IF @YeuCauId IS NULL
     BEGIN
-        SELECT @TraiNghiemId = e.TraiNghiemId, @Gia = e.GiaMoiNguoi
+        SELECT @TraiNghiemId = e.TraiNghiemId, @Gia = e.GiaMoiNguoi, @SucChua = l.SucChua
         FROM dbo.LichTraiNghiem l WITH (UPDLOCK,HOLDLOCK)
         JOIN dbo.vw_TraiNghiemCongKhai e ON e.TraiNghiemId = l.TraiNghiemId
         WHERE l.LichTraiNghiemId = @LichTraiNghiemId AND l.TrangThai = 'MO'
           AND l.BatDauUtc > SYSUTCDATETIME() AND l.SucChua >= @SoNguoi;
         IF @TraiNghiemId IS NULL
             THROW 51122, N'Lịch không mở hoặc số khách vượt sức chứa.', 1;
+        -- Pending requests do not reserve seats, but this is not a waitlist.
+        -- The slot lock also serializes confirmations; replays above bypass new-request eligibility.
+        SELECT @DaGiu = COALESCE(SUM(CONVERT(int, SoNguoi)), 0)
+        FROM dbo.YeuCauThamGia WITH (UPDLOCK,HOLDLOCK)
+        WHERE LichTraiNghiemId = @LichTraiNghiemId AND TrangThai IN ('DA_XAC_NHAN','DA_THAM_GIA');
+        IF @SoNguoi > @SucChua - @DaGiu
+            THROW 51008, N'Lịch không còn đủ chỗ để gửi yêu cầu. Chọn suất khác hoặc tải lại số chỗ.', 1;
         IF EXISTS (SELECT 1 FROM dbo.YeuCauThamGia WHERE LichTraiNghiemId = @LichTraiNghiemId AND NguoiDungId = @NguoiDungId
                     AND TrangThai IN ('CHO_XAC_NHAN','DA_XAC_NHAN','DA_THAM_GIA'))
             THROW 51123, N'Đã có yêu cầu còn hiệu lực cho lịch này.', 1;

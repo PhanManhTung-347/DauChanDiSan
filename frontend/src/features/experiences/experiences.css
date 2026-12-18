@@ -1,0 +1,41 @@
+.exp-booking.surface { border-top: 4px solid var(--wine); }
+.exp-booking .exp-hint, .exp-hint { font-size: .9rem; color: var(--muted); }
+.exp-slots { display: grid; gap: .5rem; border: 0; padding: 0; margin: 0; min-width: 0; }
+.exp-slots legend { margin-bottom: .5rem; font-weight: 600; }
+.exp-slots .exp-slot-option { display: flex; flex-direction: row; align-items: center; gap: .65rem; padding: .7rem; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.exp-slots .exp-slot-option:has(input:checked) { border-color: var(--wine); background: var(--paper); }
+.exp-slots .exp-slot-option:has(input:disabled) { color: var(--muted); cursor: not-allowed; }
+.exp-slot-option input[type=radio] { width: 1rem; height: 1rem; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--wine); }
+.exp-slot-option small, .exp-slot-row small { display: block; color: var(--muted); }
+.exp-total, .exp-ticket-head, .exp-day-heading, .exp-slot-row { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; }
+.exp-total { border-top: 1px dashed var(--line); padding: .85rem 0 .25rem; }
+.exp-total strong { color: var(--dark-wine); }
+.exp-ticket-link { display: inline-block; margin-top: 1rem; }
+.exp-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.exp-facts, .exp-facts span, .exp-panels { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem 1rem; }
+.exp-facts { margin-bottom: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+.exp-facts span { gap: .4rem; }
+.exp-ticket { margin-bottom: 1rem; border-left: 4px solid var(--gold); }
+.exp-ticket-head { margin-bottom: .75rem; }
+.exp-ticket-head .eyebrow { margin: 0; }
+.exp-confirm, .exp-slot-editor { margin-top: .85rem; background: var(--paper); border-radius: 8px; padding: 1rem; }
+.exp-panels { margin: 1.25rem 0; gap: .5rem; }
+.exp-month-nav { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .5rem; margin: 1.1rem 0; }
+.exp-month-nav label { min-width: 0; }
+.exp-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .28rem; }
+.exp-month-grid > span { text-align: center; font-size: .8rem; color: var(--muted); }
+.exp-month-grid button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 3.25rem; padding: .25rem; gap: .1rem; font: inherit; color: var(--ink); background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.exp-month-grid button[aria-current=date] strong { text-decoration: underline; text-underline-offset: .18em; }
+.exp-month-grid button small { color: var(--wine); font-size: .7rem; line-height: 1.1; }
+.exp-month-grid button[aria-pressed=true] { background: var(--wine); border-color: var(--wine); color: white; }
+.exp-month-grid button[aria-pressed=true] small { color: white; }
+.exp-day-heading { margin-top: 1.25rem; }
+.exp-day-heading h3 { margin: 0; }
+.exp-slot-row, .exp-inbox-row { padding: 1rem 0; border-bottom: 1px solid var(--soft-line); }
+.exp-inbox-row:last-of-type { border-bottom: 0; }
+@media (max-width: 520px) {
+  .exp-month-grid { gap: .15rem; }
+  .exp-month-grid button { font-size: .85rem; padding: .1rem; }
+  .exp-panels .button { flex-grow: 1; }
+  .exp-calendar .form-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -2338,6 +2338,13 @@ input[type=radio] {
     font-size: .82rem
 }
 
+@media(min-width:1001px) {
+    .site-header .header-inner { gap: clamp(16px, 2vw, 30px); }
+    .site-header .nav-group { min-width: 0; gap: clamp(9px, 1.4vw, 22px); }
+    .site-header .nav-group nav a { padding-inline: clamp(6px, 1.05vw - 5px, 11px); }
+    .site-header .header-actions { min-width: 0; }
+}
+
 @media(max-width:1000px) {
     .site-header .menu-toggle {
         display: inline-grid;

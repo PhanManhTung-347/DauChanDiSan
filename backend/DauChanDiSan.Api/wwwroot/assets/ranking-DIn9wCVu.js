@@ -1,0 +1,1 @@
+var e=e=>e>=150?`Người kể chuyện`:e>=60?`Người khám phá`:`Người mở sổ`;export{e as t};

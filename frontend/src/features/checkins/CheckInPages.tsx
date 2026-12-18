@@ -1,79 +1,41 @@
 import { useState } from 'react'
-import { Camera, LocateFixed, Share2 } from 'lucide-react'
+import { Share2 } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, upload } from '../../shared/api'
-import type { Gallery, Heritage, Page, Trip } from '../../shared/types'
-import { Empty, Feedback, LoadState, MediaGallery, PageTitle, ProtectedPhoto } from '../../shared/ui'
+import type { Gallery, Page, Trip } from '../../shared/types'
+import { Empty, Feedback, LoadState, MediaGallery, PageTitle } from '../../shared/ui'
 import { useAction, useResource } from '../../shared/hooks'
 import { today, vnDate } from '../../shared/format'
-import { position } from './position'
+import { Pager } from '../../shared/Pager'
 
 type CheckIn = { checkInId: number; diSanId: number; tenDiSan: string; ngayDiaPhuong: string; khoangCachM: number; ghiChu?: string; anhPath?: string }
-export function CheckInPage() {
-  const [search] = useSearchParams()
-  const [heritage, setHeritage] = useState(search.get('diSanId') ?? '')
-  const [coordinates, setCoordinates] = useState<GeolocationCoordinates>()
-  const [uuid, setUuid] = useState(() => crypto.randomUUID())
-  const [photo, setPhoto] = useState<File>()
-  const [uploaded, setUploaded] = useState<{ photo: File; path: string }>()
-  const places = useResource<Page<Heritage>>('/di-san?kichThuoc=100')
-  const history = useResource<Page<CheckIn>>('/check-in')
-  const locate = useAction()
-  const action = useAction()
-  return <><PageTitle eyebrow="DẤU CHÂN CỦA TÔI" title="Check-in di sản" text="Ghi nhận chuyến ghé thăm bằng GPS của thiết bị." />
-    <div className="detail-columns reverse"><section className="surface"><h2><Camera size={22} /> Ghi dấu chuyến đi</h2>
-      <form className="form-stack" onSubmit={e => { e.preventDefault(); const form = e.currentTarget; const f = new FormData(form)
-        void action.run(async () => {
-          if (!coordinates) throw new Error('Hãy lấy vị trí GPS trước khi check-in.')
-          let path: string | undefined
-          if (photo) {
-            path = uploaded?.photo === photo ? uploaded.path : await upload(photo)
-            setUploaded({ photo, path })
-          }
-          await api('/check-in', 'POST', { diSanId: Number(f.get('heritage')), maYeuCau: uuid, viDo: coordinates.latitude,
-            kinhDo: coordinates.longitude, saiSoGpsM: coordinates.accuracy, ghiChu: f.get('note'), anhPath: path })
-          form.reset(); setUuid(crypto.randomUUID()); setPhoto(undefined); setUploaded(undefined); history.reload()
-        }, 'Đã lưu dấu chân mới.')
-      }}>
-        <label>Địa điểm<select name="heritage" required value={heritage} onChange={e => setHeritage(e.target.value)}><option value="">Chọn di sản</option>
-          {places.data?.muc.map(p => <option key={p.diSanId} value={p.diSanId}>{p.ten}</option>)}</select></label>
-        <button className="button outline" type="button" disabled={locate.busy} onClick={() => void locate.run(async () => setCoordinates(await position()), 'Đã nhận vị trí GPS.')}>
-          <LocateFixed size={17} /> Lấy vị trí hiện tại</button>
-        {coordinates && <p className="muted">{coordinates.latitude.toFixed(5)}, {coordinates.longitude.toFixed(5)} · sai số {Math.round(coordinates.accuracy)} m</p>}
-        <Feedback error={locate.error} message={locate.message} />
-        <label>Ghi chú<textarea name="note" maxLength={500} rows={3} /></label>
-        <label>Ảnh chuyến đi<input type="file" accept="image/*" onChange={e => {setPhoto(e.target.files?.[0]);setUploaded(undefined)}} /></label>
-        <button className="button primary" disabled={action.busy}>Xác nhận check-in</button>
-        <Feedback error={action.error} message={action.message} />
-      </form></section>
-    <section className="surface"><h2>Lịch sử check-in</h2><LoadState {...history} retry={history.reload} />
-      {history.data?.muc.map(c => <article className="record" key={c.checkInId}><small>{vnDate(c.ngayDiaPhuong)} · {Math.round(c.khoangCachM)} m</small><h3>{c.tenDiSan}</h3><p>{c.ghiChu}</p>
-        {c.anhPath && !c.anhPath.startsWith('demo/') && <ProtectedPhoto path={c.anhPath} alt={c.tenDiSan} />}</article>)}
-      {history.data?.tong === 0 && <Empty title="Chưa có check-in." />}</section></div>
-  </>
-}
+export { CheckInFormPage as CheckInPage } from './CheckInFormPage'
 
 type Journal = { nhatKyId: number; tieuDe: string; noiDung?: string; ngayGhi: string; maChiaSe?: string; congKhai: boolean; anhBiaPath?: string; videoPath?: string }
 export function JournalsPage() {
-  const trips = useResource<Page<Trip>>('/hanh-trinh')
-  const checkins = useResource<Page<CheckIn>>('/check-in')
-  const [search] = useSearchParams()
-  const [chosenTrip, setTrip] = useState<string>()
+  const [tripPage,setTripPage]=useState(1), [checkPage,setCheckPage]=useState(1)
+  const trips = useResource<Page<Trip>>('/hanh-trinh?trang='+tripPage)
+  const checkins = useResource<Page<CheckIn>>('/check-in?trang='+checkPage)
+  const [search,setSearch] = useSearchParams()
   const requestedTrip = search.get('hanhTrinhId')
-  const trip = chosenTrip ?? requestedTrip ?? (trips.data?.muc[0] ? String(trips.data.muc[0].hanhTrinhId) : '')
+  const trip = requestedTrip ?? (trips.data?.muc[0] ? String(trips.data.muc[0].hanhTrinhId) : '')
   const journals = useResource<Journal[]>(trip ? '/so-tay/hanh-trinh/' + trip : null)
-  const [selected, setSelected] = useState<Journal>()
+  const entryId=search.get('nhatKyId')
+  const selected=journals.data?.find(j=>String(j.nhatKyId)===entryId)
+  function setSelected(row?:Journal) { setSearch(row?{hanhTrinhId:trip,nhatKyId:String(row.nhatKyId)}:{hanhTrinhId:trip},{replace:true}) }
   const info = useResource<{ journal: Journal; media:(Gallery & {thuTu:number})[] }>(selected ? '/so-tay/' + selected.nhatKyId : null)
   const action = useAction()
   return <><PageTitle eyebrow="KỶ NIỆM CHUYẾN ĐI" title="Sổ tay hành trình" text="Một nơi để giữ lại những điều bạn đã thấy." />
     <LoadState {...trips} retry={trips.reload} />
     {trips.data?.tong === 0 && <Empty title="Sổ tay của bạn đang chờ chuyến đi đầu tiên."><Link to="/hanh-trinh">Tạo hành trình</Link></Empty>}
-    {((trips.data?.muc.length ?? 0) > 0 || !!requestedTrip) && <div className="surface inline"><label>Hành trình<select value={trip} onChange={e => {setTrip(e.target.value);setSelected(undefined)}}><option value="">Chọn hành trình</option>
+    {((trips.data?.muc.length ?? 0) > 0 || !!requestedTrip) && <div className="surface inline"><label>Hành trình<select value={trip} disabled={action.busy} onChange={e => setSearch(e.target.value ? {hanhTrinhId:e.target.value} : {})}><option value="">Chọn hành trình</option>
       {requestedTrip && !trips.data?.muc.some(x => String(x.hanhTrinhId) === requestedTrip) && <option value={requestedTrip}>Hành trình từ hồ sơ</option>}
       {trips.data?.muc.map(x => <option value={x.hanhTrinhId} key={x.hanhTrinhId}>{x.tieuDe}</option>)}</select></label>
       <Link className="text-link" to="/hanh-trinh">Quản lý hành trình</Link></div>}
+    {trips.data && <Pager page={tripPage} total={trips.data.tong} size={trips.data.kichThuoc} change={page=>{if(trip && !requestedTrip)setSearch({hanhTrinhId:trip},{replace:true});setTripPage(page)}} label="Trang hành trình"/>}
     {trip && <div className="detail-columns reverse block"><section className="surface"><h2>{selected ? 'Sửa ghi chép' : 'Tạo ghi chép'}</h2>
-      {(!selected || info.data) && <form key={selected?.nhatKyId ?? 'new'} className="form-stack" onSubmit={e => {
+      {entryId && journals.data && !selected && <p role="alert">Không tìm thấy ghi chép này trong hành trình. <button type="button" onClick={()=>setSelected(undefined)}>Về sổ tay</button></p>}
+      {journals.data && ((!entryId && !selected) || info.data) && <form key={`${trip}/${selected?.nhatKyId ?? 'new'}`} className="form-stack" onSubmit={e => {
         e.preventDefault(); const form = e.currentTarget; const f = new FormData(form)
         void action.run(async () => {
           const file = f.get('image')
@@ -88,7 +50,8 @@ export function JournalsPage() {
         <label>Ngày ghi<input name="date" type="date" required defaultValue={info.data?.journal.ngayGhi ?? today()} /></label>
         {!selected && <label>Gắn check-in<select name="checkIn"><option value="">Tùy chọn</option>
           {checkins.data?.muc.map(c => <option key={c.checkInId} value={c.checkInId}>{c.tenDiSan} · {vnDate(c.ngayDiaPhuong)}</option>)}</select></label>}
-        <label>Nội dung<textarea name="text" rows={6} defaultValue={info.data?.journal.noiDung} required /></label>
+        {!selected && <><LoadState {...checkins} retry={checkins.reload}/>{checkins.data && <Pager page={checkPage} total={checkins.data.tong} size={checkins.data.kichThuoc} change={setCheckPage} label="Trang danh sách check-in để gắn"/>}</>}
+        <label>Nội dung<textarea name="text" maxLength={16000} rows={6} defaultValue={info.data?.journal.noiDung} required /></label>
         <label>Ảnh bìa<input name="image" type="file" accept="image/*" /></label>
         <button className="button primary" disabled={action.busy}>Lưu ghi chép</button>
         {selected && <button type="button" className="button outline" onClick={() => setSelected(undefined)}>Tạo ghi chép mới</button>}

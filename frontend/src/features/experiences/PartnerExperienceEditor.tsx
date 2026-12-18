@@ -5,17 +5,20 @@ import { useAction, useResource } from '../../shared/hooks'
 import { Empty, Feedback, LoadState, Status } from '../../shared/ui'
 import type { Experience, Heritage, Page } from '../../shared/types'
 
-export function PartnerExperienceEditor({ id, experiences, reload }: { id: number; experiences?: Experience[]; reload: () => void }) {
+export function PartnerExperienceEditor({ id, experiences, reload, canEdit }: { id: number; experiences?: Experience[]; reload: () => void; canEdit: boolean }) {
   const [selected,setSelected]=useState<number>()
-  const places=useResource<Page<Heritage>>(selected===undefined?null:'/di-san?kichThuoc=100')
+  const places=useResource<Page<Heritage>>(!canEdit || selected===undefined?null:'/di-san?kichThuoc=100')
   const row=experiences?.find(x=>x.traiNghiemId===selected), action=useAction()
   return <section className="surface block">
     <div className="section-heading"><div><p className="eyebrow">TRẢI NGHIỆM CỦA ĐƠN VỊ</p><h2>Nội dung và xét duyệt</h2></div>
-      <button className="button outline" onClick={()=>setSelected(0)}><Plus size={17} /> Tạo trải nghiệm</button></div>
-    {experiences?.length===0 && <Empty title="Chưa có trải nghiệm. Hãy tạo nội dung đầu tiên." />}
-    {experiences?.map(x=><button key={x.traiNghiemId} className={x.traiNghiemId===selected?'queue-row selected':'queue-row'} onClick={()=>setSelected(x.traiNghiemId)}>
-      <span><strong>{x.ten}</strong><small>{x.thoiLuongPhut} phút</small></span><Status value={x.trangThai??'NHAP'} /></button>)}
-    {selected!==undefined && <div className="block"><LoadState {...places} retry={places.reload} />
+      {canEdit && <button className="button outline" onClick={()=>setSelected(0)}><Plus size={17} /> Tạo trải nghiệm</button>}</div>
+    {experiences?.length===0 && <Empty title="Chưa có trải nghiệm." />}
+    {experiences?.map(x=>canEdit
+      ? <button key={x.traiNghiemId} className={x.traiNghiemId===selected?'queue-row selected':'queue-row'} onClick={()=>setSelected(x.traiNghiemId)}>
+        <span><strong>{x.ten}</strong><small>{x.thoiLuongPhut} phút</small></span><Status value={x.trangThai??'NHAP'} /></button>
+      : <article key={x.traiNghiemId} className="record"><div className="inline"><strong>{x.ten}</strong><Status value={x.trangThai??'NHAP'} /></div>
+        <small>{x.thoiLuongPhut} phút</small><p>{x.moTa}</p></article>)}
+    {canEdit && selected!==undefined && <div className="block"><LoadState {...places} retry={places.reload} />
       <form className="form-stack" key={selected} onSubmit={e=>{
         e.preventDefault();const f=new FormData(e.currentTarget), title=String(f.get('ten')).trim()
         const slug=row?.slug??title.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/đ/g,'d')

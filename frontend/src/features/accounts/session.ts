@@ -10,9 +10,8 @@ const config = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 }
 export const auth = Object.values(config).every(Boolean) ? getAuth(initializeApp(config)) : null
-export type Dev = { uid: string; key: string }
 type Session = { profile: Profile | null; loading: boolean; login: (email: string, password: string) => Promise<Profile>;
-  loginGoogle: () => Promise<Profile>; loginDemo: (value: Dev) => Promise<void>; logout: () => Promise<void>; refresh: () => Promise<void> }
+  loginGoogle: () => Promise<Profile>; logout: () => Promise<void>; refresh: () => Promise<void> }
 export const SessionContext = createContext<Session | null>(null)
 
 export function useSession() {

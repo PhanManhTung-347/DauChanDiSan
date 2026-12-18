@@ -31,8 +31,18 @@ public sealed partial class TripAssistantService(
         var points = new List<TripPoint>();
         var sources = new List<AssistantReference>();
         string answer;
-        if (Regex.IsMatch(words, @"\b(doi|thay|bo|xoa|sua|chinh)\b") && (intent=="SUA_HANH_TRINH" || words.Contains(" ngay ") || words.Contains(" lich ")))
-            answer = await ReviseAsync(userId, id, words, points, sources, ct);
+        var schedule = new ProposalSchedule(input.NgayKhoiHanh, PlanRequest.Duration(words, input.SoNgay), null, null);
+        if (Regex.IsMatch(words, @"\b(doi|thay|bo|xoa|sua|chinh|chuyen|doi lai|loai bo)\b") &&
+            (intent == "SUA_HANH_TRINH" || words.Contains(" ngay ") || words.Contains(" lich ")))
+        {
+            var previous = await LoadPreviousProposalAsync(userId, id, ct);
+            if (previous is null) answer = "Hội thoại này chưa có lịch hợp lệ để sửa. Bạn muốn đi đâu và mấy ngày?";
+            else
+            {
+                schedule = previous.Schedule;
+                answer = await ReviseAsync(previous.Diem, schedule, words, points, sources, ct);
+            }
+        }
         else if (region is null && input.TinhThanhId is null && input.DiSanId is null)
         {
             answer = "Bạn muốn đi Huế, Hội An, Đà Nẵng hay khu vực nào? Hãy cho mình biết số ngày, số người và ngân sách nếu có.";
@@ -60,7 +70,10 @@ public sealed partial class TripAssistantService(
                     : new List<Service>();
                 var title = region?.Title ?? places.FirstOrDefault()?.ProvinceName ?? "khu vực đã chọn";
                 if (isPlan)
-                    answer = await BuildPlanAsync(title, input.NgayKhoiHanh, input.SoNgay, people, budget, places, services, points, sources, ct);
+                {
+                    schedule = schedule with { SoNguoi = people, NganSachVnd = budget };
+                    answer = await BuildPlanAsync(title, schedule.NgayKhoiHanh, schedule.SoNgay, people, budget, places, services, points, sources, ct);
+                }
                 else
                 {
                     var matches = services.Where(x => x.Type == "QUAN_AN" ? asksFood : asksLodging).Take(10).ToList();
@@ -84,8 +97,8 @@ public sealed partial class TripAssistantService(
         var result = new GeminiResult(new GeminiReply(answer,
             refs.Select(x => new GeminiCitation(x.Loai, x.Id)).ToList(), points), "intent_ml_v2+sql", null, null);
         var savedId = await conversations.SaveTurnAsync(userId, id, history.FirstOrDefault()?.TinNhanAiId,
-            question, result, ct, nhaCungCap: "LOCAL");
-        return new AssistantResponse(savedId, answer, refs, points);
+            question, result, ct, nhaCungCap: "LOCAL", schedule: schedule);
+        return new AssistantResponse(savedId, answer, refs, points, schedule.NgayKhoiHanh, schedule.SoNgay);
     }
 
     private async Task<List<Place>> LoadPlacesAsync(Area? region, int? province, int? heritage, CancellationToken ct)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Building2 } from 'lucide-react'
+import { Building2, CheckCheck, Mail, MapPin, Phone, RefreshCw, UserRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, qs } from '../../shared/api'
 import { useAction, useResource } from '../../shared/hooks'
@@ -44,24 +44,28 @@ export function PartnerApplicationPage() {
 export function PartnerApprovalPage() {
   const [page, setPage] = useState(1), action = useAction()
   const list = useResource<AdminApplication[]>('/quan-tri/don-doi-tac' + qs({ trang: page }))
-  return <><PageTitle eyebrow="QUẢN TRỊ HỆ THỐNG" title="Hồ sơ đối tác" text="Duyệt hồ sơ sẽ tạo đơn vị và cấp quyền quản lý cho người gửi." />
+  function decide(id: number, approved: boolean, form: HTMLFormElement | null) {
+    if (!form || action.busy) return
+    const reason = String(new FormData(form).get('reason') ?? '').trim()
+    void action.run(async () => {
+      if (!approved && !reason) throw new Error('Nhập lý do từ chối.')
+      await api('/quan-tri/don-doi-tac/' + id, 'PUT', { duyet: approved, lyDo: approved ? null : reason }); list.reload()
+    }, approved ? 'Đã duyệt hồ sơ và cấp quyền đối tác.' : 'Đã từ chối hồ sơ.')
+  }
+  return <section className="admin-applications"><PageTitle eyebrow="QUAN HỆ ĐỐI TÁC" title="Hồ sơ đối tác" text="Đối chiếu thông tin liên hệ và đề xuất hoạt động trước khi xét duyệt."><button type="button" className="button outline" disabled={list.loading || action.busy} onClick={list.reload}><RefreshCw size={15}/> Tải lại</button></PageTitle>
     <LoadState {...list} retry={list.reload} /><Feedback error={action.error} message={action.message} />
     {list.data?.length === 0 && <Empty title="Chưa có hồ sơ trên trang này." />}
     <div className="article-stack">{list.data?.map(x => <section className="surface" key={x.donId}>
       <div className="section-heading"><div><p className="eyebrow">{x.tinhThanh} · HỒ SƠ #{x.donId}</p><h3>{x.ten}</h3></div><Status value={x.trangThai} /></div>
-      <p>{x.moTa}</p><p>{x.diaChi} · {x.nguoiGui} · {x.email} · {x.dienThoai}</p>{x.lyDo && <p>{x.lyDo}</p>}
-      {x.trangThai === 'CHO_DUYET' && <form className="form-stack" onSubmit={e => {
-        e.preventDefault(); const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
-        const approved = submitter?.value === 'approve', reason = String(new FormData(e.currentTarget).get('reason')).trim()
-        void action.run(async () => {
-          if (!approved && !reason) throw new Error('Nhập lý do từ chối.')
-          await api('/quan-tri/don-doi-tac/' + x.donId, 'PUT', { duyet: approved, lyDo: approved ? null : reason }); list.reload()
-        }, approved ? 'Đã duyệt hồ sơ và cấp quyền đối tác.' : 'Đã từ chối hồ sơ.')
-      }}><label>Lý do từ chối<input name="reason" maxLength={500} /></label><div className="inline">
-        <button value="approve" className="button primary" disabled={action.busy}>Duyệt và cấp quyền</button>
-        <button value="reject" className="button outline" disabled={action.busy}>Từ chối</button></div></form>}
+      <p className="admin-application-note">{x.moTa}</p><dl className="admin-contact-grid">
+        <div><dt><MapPin size={15}/> Địa chỉ</dt><dd>{x.diaChi}</dd></div><div><dt><UserRound size={15}/> Người gửi</dt><dd>{x.nguoiGui}</dd></div>
+        <div><dt><Mail size={15}/> Email</dt><dd>{x.email}</dd></div><div><dt><Phone size={15}/> Điện thoại</dt><dd>{x.dienThoai}</dd></div></dl>{x.lyDo && <p className="admin-application-note"><strong>Lý do xử lý:</strong> {x.lyDo}</p>}
+      {x.trangThai === 'CHO_DUYET' && <form className="form-stack" onSubmit={e => e.preventDefault()}>
+        <p className="admin-review-impact"><CheckCheck size={17}/> Duyệt hồ sơ sẽ tạo đơn vị và cấp quyền quản lý cho người gửi. Chọn nút tương ứng để xác nhận quyết định.</p><label>Lý do từ chối<input name="reason" maxLength={500} /></label><div className="inline">
+        <button type="button" className="button primary" disabled={action.busy} onClick={e => decide(x.donId, true, e.currentTarget.form)}>Duyệt và cấp quyền</button>
+        <button type="button" className="button outline" disabled={action.busy} onClick={e => decide(x.donId, false, e.currentTarget.form)}>Từ chối</button></div></form>}
     </section>)}</div>
     {(page > 1 || list.data?.length === 30) && <div className="pager"><button className="button outline" disabled={page === 1} onClick={() => setPage(page-1)}>Trang trước</button>
       <span>Trang {page}</span><button className="button outline" disabled={list.data?.length !== 30} onClick={() => setPage(page+1)}>Trang sau</button></div>}
-  </>
+  </section>
 }
