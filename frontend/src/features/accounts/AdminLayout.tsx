@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Building2, ChevronRight, Compass, Files, LayoutDashboard, ListChecks, LogOut, Menu, ShieldCheck, Sparkles, UsersRound, Utensils, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Building2, ChevronRight, Compass, Files, LayoutDashboard, ListChecks, LogOut, Menu, ShieldCheck, Tags, UsersRound, Utensils, X } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useSession } from './session'
 import { Avatar } from './Avatar'
 import './admin-shell.css'
 import './admin-panels.css'
+import './admin-management.css'
 
 const groups = [
   { label: 'TỔNG QUAN', items: [
-    { to: '/quan-tri', name: 'Dashboard', icon: LayoutDashboard, description: 'Toàn cảnh hoạt động của hệ thống di sản.' },
+    { to: '/quan-tri', name: 'Bảng điều hành', icon: LayoutDashboard, description: 'Toàn cảnh hoạt động của hệ thống di sản.' },
   ] },
   { label: 'QUẢN LÝ HỆ THỐNG', items: [
     { to: '/quan-tri/tai-khoan', name: 'Tài khoản & phân quyền', icon: UsersRound, description: 'Quản lý truy cập và vai trò của thành viên.' },
@@ -17,7 +18,8 @@ const groups = [
     { to: '/quan-tri/dich-vu', name: 'Dịch vụ du lịch', icon: Utensils, description: 'Cập nhật danh bạ lưu trú, ẩm thực và bảng giá.' },
   ] },
   { label: 'NỘI DUNG & CỘNG ĐỒNG', items: [
-    { to: '/quan-tri/noi-dung', name: 'Nội dung di sản', icon: Compass, description: 'Quản lý nội dung công khai và đánh giá cộng đồng.' },
+    { to: '/quan-tri/danh-muc', name: 'Danh mục di sản', icon: Tags, description: 'Tỉnh thành, loại di sản và chủ đề.' },
+    { to: '/quan-tri/noi-dung', name: 'Quản trị nội dung', icon: Compass, description: 'Quản lý nội dung công khai và đánh giá cộng đồng.' },
     { to: '/quan-tri/nhiem-vu', name: 'Nhiệm vụ & huy hiệu', icon: ListChecks, description: 'Biên soạn nhiệm vụ khám phá và kiến thức di sản.' },
   ] },
 ]
@@ -31,7 +33,6 @@ export function AdminLayout() {
   const panel = useRef<HTMLElement>(null)
   const path = location.pathname.toLowerCase().replace(/\/+$/, '')
   const current = groups.flatMap(g => g.items).find(item => item.to === path) ?? groups[0].items[0]
-  const overview = path === '/quan-tri'
 
   function closeMenu() {
     setOpenAt(undefined)
@@ -62,7 +63,7 @@ export function AdminLayout() {
   return <div className="admin-shell">
     <a href="#admin-work-content" className="admin-skip" inert={open}>Đến nội dung chính</a>
     <aside ref={panel} className={`admin-sidebar${open ? ' is-open' : ''}`} role={open ? 'dialog' : undefined} aria-modal={open ? true : undefined} aria-label="Điều hướng quản trị" id="admin-navigation">
-      <Link className="admin-brand" to="/quan-tri"><span><Compass size={25} strokeWidth={1.5} /></span><div><strong>Dấu Chân Di Sản</strong><small>ADMIN WORKSPACE</small></div></Link>
+      <Link className="admin-brand" to="/quan-tri"><span><Compass size={25} strokeWidth={1.5} /></span><div><strong>Dấu Chân Di Sản</strong><small>QUẢN TRỊ HỆ THỐNG</small></div></Link>
       <button type="button" className="admin-nav-close" onClick={closeMenu} aria-label="Đóng điều hướng"><X size={20}/></button>
       <nav>{groups.map(group => <div className="admin-nav-group" key={group.label}><p>{group.label}</p>{group.items.map(({ to, name, icon: Icon }) =>
         <Link key={to} to={to} aria-current={to === path ? 'page' : undefined} className={to === path ? 'active' : undefined} onClick={() => { if (open) closeMenu() }}><Icon size={18} /><span>{name}</span><ChevronRight size={13} className="admin-nav-arrow" /></Link>)}</div>)}</nav>
@@ -78,7 +79,6 @@ export function AdminLayout() {
         <div className="admin-top-actions"><Link to="/" className="admin-public-link">Xem website <ArrowUpRight size={14}/></Link><Link to="/tai-khoan" className="admin-account-link" aria-label="Hồ sơ của tôi"><Avatar path={profile?.anhDaiDienPath} name={profile?.hoTen ?? 'Quản trị viên'}/><span>{profile?.hoTen ?? 'Hồ sơ quản trị'}</span></Link><button type="button" className="admin-logout" aria-label="Đăng xuất" title="Đăng xuất" onClick={() => void logout()}><LogOut size={17}/></button></div>
       </header>
       <div className="admin-work-content" id="admin-work-content" tabIndex={-1}>
-        {!overview && <div className="admin-page-intro"><span><Sparkles size={14}/> QUẢN TRỊ DẤU CHÂN DI SẢN</span><p>{current.description}</p></div>}
         <Outlet/>
         <footer className="admin-footer"><span>Dấu Chân Di Sản <span aria-hidden="true">/</span> Không gian quản trị</span><span><ShieldCheck size={13}/> Truy cập theo phân quyền</span></footer>
       </div>
