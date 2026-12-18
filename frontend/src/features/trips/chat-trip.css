@@ -10,8 +10,9 @@
 
 .dcds-chat {
     position: fixed;
-    right: max(16px, env(safe-area-inset-right));
-    bottom: max(16px, env(safe-area-inset-bottom));
+    --chat-gap: clamp(22px, 2.6vw, 40px);
+    right: calc(var(--chat-gap) + env(safe-area-inset-right));
+    bottom: calc(var(--chat-gap) + env(safe-area-inset-bottom));
     display: grid;
     justify-items: end;
     gap: 10px;
@@ -49,10 +50,31 @@
     font-weight: 650;
 }
 
+.dcds-chat-launcher[aria-expanded=false] { padding: 14px; }
+.dcds-chat-launcher[aria-expanded=false] span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+@media (hover: hover) {
+    .dcds-chat-launcher[aria-expanded=false]:is(:hover, :focus-visible) span {
+        width: max-content;
+        height: auto;
+        clip-path: none;
+        right: calc(100% + 10px);
+        padding: 6px 12px;
+        background: var(--trip-accent-dark);
+        border-radius: 8px;
+        font-size: .86rem;
+    }
+}
+
 .dcds-chat-window {
     box-sizing: border-box;
-    width: min(420px, calc(100vw - 32px));
-    height: min(600px, calc(100dvh - 90px - env(safe-area-inset-bottom)));
+    width: min(420px, calc(100vw - 2 * var(--chat-gap) - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    height: min(600px, calc(100dvh - 74px - var(--chat-gap) - env(safe-area-inset-bottom) - env(safe-area-inset-top)));
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     overflow: hidden;

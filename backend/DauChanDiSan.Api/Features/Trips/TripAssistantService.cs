@@ -79,9 +79,9 @@ public sealed partial class TripAssistantService(
                     var matches = services.Where(x => x.Type == "QUAN_AN" ? asksFood : asksLodging).Take(10).ToList();
                     answer = matches.Count == 0 ? $"Chưa có dịch vụ phù hợp ở {title}."
                         : $"Dịch vụ tham khảo ở {title}:\n" + string.Join("\n", matches.Select(x =>
-                            $"- {x.DisplayName} · " + (x.Price is decimal value
+                            $"- {x.Name} · " + (x.Price is decimal value
                                 ? Money(value) + (x.Type == "QUAN_AN" ? "/người/bữa" : "/phòng/đêm") : "Chưa có giá")));
-                    sources.AddRange(matches.Select(x => new AssistantReference("DICH_VU", x.Id, x.DisplayName, null)));
+                    sources.AddRange(matches.Select(x => new AssistantReference("DICH_VU", x.Id, x.Name, null)));
                 }
             }
             else
@@ -124,7 +124,7 @@ public sealed partial class TripAssistantService(
         var rows = await sql.RunAsync("dbo.usp_LayDichVuDuLich", ct, ("TinhThanhId", province), ("KhuVuc", area),
             ("GioiHan", 100), ("BaoGomDemo", environment.IsDevelopment()));
         return rows.Select(x => new Service((int)x["DichVuId"]!, (string)x["Ten"]!, (string)x["Loai"]!,
-            (decimal?)x["GiaVnd"], (short?)x["SucChuaPhong"], (bool)x["LaDuLieuDemo"]!)).ToList();
+            (decimal?)x["GiaVnd"], (short?)x["SucChuaPhong"])).ToList();
     }
 
     private async Task<string> BuildPlanAsync(string area, DateOnly? departure, int days, int people, decimal? budget,
@@ -161,9 +161,9 @@ public sealed partial class TripAssistantService(
             void Meal(int hour, string label)
             {
                 if (restaurant is null) return;
-                Add(hour, 0, label + " — " + restaurant.DisplayName, label, null, null,
+                Add(hour, 0, label + " — " + restaurant.Name, label, null, null,
                     restaurant.Id, restaurant.Price, people, "NGUOI_BUA");
-                sources.Add(new AssistantReference("DICH_VU", restaurant.Id, restaurant.DisplayName, null));
+                sources.Add(new AssistantReference("DICH_VU", restaurant.Id, restaurant.Name, null));
             }
 
             Meal(7, "Ăn sáng");
@@ -217,9 +217,9 @@ public sealed partial class TripAssistantService(
 
             if (day < days && hotel is not null)
             {
-                Add(17, 0, hotel.DisplayName, day == 1 ? "Nhận phòng" : "Lưu trú đêm tiếp theo",
+                Add(17, 0, hotel.Name, day == 1 ? "Nhận phòng" : "Lưu trú đêm tiếp theo",
                     null, null, hotel.Id, hotel.Price, Rooms(hotel), "PHONG_DEM");
-                sources.Add(new AssistantReference("DICH_VU", hotel.Id, hotel.DisplayName, null));
+                sources.Add(new AssistantReference("DICH_VU", hotel.Id, hotel.Name, null));
             }
             Meal(18, "Ăn tối");
         }
@@ -228,7 +228,7 @@ public sealed partial class TripAssistantService(
         if (days > 1 && hotel is null) answer.AppendLine("\nKhu vực chưa có chỗ ở để đưa vào lịch.");
         var subtotal = points.Sum(p => (p.DonGiaVnd ?? 0) * (p.SoLuongTinhGia ?? 0));
         answer.AppendLine($"\nTạm tính các điểm đã có giá: {Money(subtotal)}.");
-        answer.AppendLine("Chưa gồm di chuyển và các điểm chưa có giá. Điểm [DEMO] dùng giá giả lập.");
+        answer.AppendLine("Giá chỉ mang tính tham khảo. Tổng chi phí chưa bao gồm di chuyển và các điểm chưa có giá.");
         if (budget is decimal cap)
             answer.AppendLine(subtotal > cap ? $"Tạm tính vượt ngân sách {Money(subtotal - cap)}."
                 : $"Còn {Money(cap - subtotal)} sau các khoản đã có giá, trên ngân sách {Money(cap)} của cả nhóm.");
@@ -320,8 +320,5 @@ public sealed partial class TripAssistantService(
     private sealed record Area(string Title, string? Province = null, string? Slug = null,
         string? ServiceArea = null, bool HoiAn = false);
     private sealed record Place(int Id, int ProvinceId, string ProvinceName, string Slug, string Name, string? Summary, decimal? Price, decimal Lat, decimal Lon, short? Duration);
-    private sealed record Service(int Id, string Name, string Type, decimal? Price, short? Capacity, bool Demo)
-    {
-        public string DisplayName => Demo ? "[DEMO] " + Name : Name;
-    }
+    private sealed record Service(int Id, string Name, string Type, decimal? Price, short? Capacity);
 }

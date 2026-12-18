@@ -36,3 +36,4 @@ for (question, expected), predicted in zip(test_cases, predictions):
     print(f"  Dự đoán:  {predicted}\n")
 
 print(f"Kết quả kiểm tra nhanh: {correct}/{len(test_cases)} câu đúng")
+raise SystemExit(0 if correct == len(test_cases) else 1)
