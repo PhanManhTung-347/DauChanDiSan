@@ -76,10 +76,23 @@
 .experience-card h3 { font-size: clamp(1.35rem, 2.55vw, 2.05rem); overflow-wrap: anywhere; }
 .experience-card .experience-description { font-size: .88rem; }
 .experience-card-action { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: .52rem; }
+.experience-card-photo-wrap {
+  position: relative;
+  display: grid;
+}
+.experience-card-photo-wrap .experience-photo {
+  height: 100%;
+}
+.experience-feature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+}
 .experience-index .empty .button { margin-top: .6rem; }
 @media (max-width: 960px) {
   .experience-card { grid-template-columns: 25% minmax(0, 1fr); }
-  .experience-card .experience-photo { grid-row: span 2; }
+  .experience-card .experience-card-photo-wrap { grid-row: span 2; }
   .experience-card-copy { padding-bottom: .45rem; }
   .experience-card-action { flex-direction: row; justify-content: space-between; align-items: center; padding-top: 0; flex-wrap: wrap; }
 }
@@ -91,7 +104,7 @@
 }
 @media (max-width: 520px) {
   .experience-card { grid-template-columns: minmax(0, 1fr); }
-  .experience-card .experience-photo { grid-row: auto; aspect-ratio: 2.15; }
+  .experience-card .experience-card-photo-wrap { grid-row: auto; aspect-ratio: 2.15; }
   .experience-card-action { margin-top: .2rem; }
   .experience-search-field { flex-basis: 9.8rem; }
 }

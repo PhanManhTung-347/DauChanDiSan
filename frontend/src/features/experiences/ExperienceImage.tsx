@@ -16,11 +16,6 @@ export function ExperienceImage({ experience, featured = false, caption }: { exp
     {photo ? <img src={photo} alt={illustration?.subject ?? experience.ten} loading={featured ? 'eager' : 'lazy'}
       fetchPriority={featured ? 'high' : undefined} decoding="async" onError={() => setFailed(current => [...current, photo])} />
       : <div className="experience-photo-placeholder"><ImageOff size={26} aria-hidden="true" /><span>Chưa có ảnh</span></div>}
-    {illustration && <figcaption>
-      <a href="/images/nguon-anh.html" target="_blank" rel="noreferrer" aria-label={`Ảnh minh họa: ${illustration.subject}. Xem nguồn ảnh (mở thẻ mới)`}>
-        Ảnh minh họa{featured ? ` · ${illustration.subject}` : ''}
-      </a>
-    </figcaption>}
     {photo && !illustration && photo === cover && caption && <figcaption><span>{caption}</span></figcaption>}
   </figure>
 }
