@@ -1,30 +1,35 @@
 ﻿/*
-    DẤU CHÂN DI SẢN | CÀI MỚI CSDL VÀ DỮ LIỆU MẪU
-    Chạy toàn bộ file trong một cửa sổ New Query của SSMS trên SQL Server 2022+.
-    CẢNH BÁO: Nếu DauChanDiSan đã tồn tại, script sẽ ngắt kết nối, hủy giao dịch
-    chưa hoàn tất và XÓA TOÀN BỘ database này. Sao lưu trước khi chạy.
+    DẤU CHÂN DI SẢN | CÀI ĐẶT VÀ NÂNG CẤP CSDL
+    SQL Server 2022+: sao lưu, dừng ứng dụng, chạy toàn bộ file trong một New Query.
+    0 (mặc định): cài mới nếu chưa có, nâng cấp bản được hỗ trợ nếu đã có.
+    1: ngắt kết nối, hủy giao dịch và XÓA TOÀN BỘ DauChanDiSan trước khi cài lại.
 */
-
--- 1. Chỉ tạo lại đúng database DauChanDiSan trên instance đang kết nối.
 USE master;
 GO
-IF @@TRANCOUNT <> 0 OR DB_NAME() <> N'master'
+SET NOCOUNT ON;
+IF @@TRANCOUNT <> 0 OR (@@OPTIONS & 2) <> 0 OR DB_NAME() <> N'master'
 BEGIN
-    RAISERROR(N'Hãy mở kết nối mới, không có giao dịch đang chạy.', 16, 1);
+    RAISERROR(N'Hãy mở kết nối mới, tắt implicit transactions và không mở giao dịch.', 16, 1);
     SET NOEXEC ON;
 END;
 GO
+DECLARE @ResetDatabase bit = 0;
+-- Trạng thái chỉ tồn tại trong kết nối hiện tại, qua các batch GO.
+DROP TABLE IF EXISTS #DCDSInstall;
+CREATE TABLE #DCDSInstall (Fresh bit NOT NULL, Ready bit NOT NULL);
 BEGIN TRY
-    IF DB_ID(N'DauChanDiSan') IS NOT NULL
+    DECLARE @Fresh bit = IIF(DB_ID(N'DauChanDiSan') IS NULL OR @ResetDatabase = 1, 1, 0);
+    IF @ResetDatabase = 1 AND DB_ID(N'DauChanDiSan') IS NOT NULL
     BEGIN
         ALTER DATABASE [DauChanDiSan] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
         DROP DATABASE [DauChanDiSan];
     END;
-    EXEC(N'CREATE DATABASE [DauChanDiSan]');
+    IF @Fresh = 1 EXEC(N'CREATE DATABASE [DauChanDiSan]');
+    INSERT #DCDSInstall VALUES (@Fresh, 0);
 END TRY
 BEGIN CATCH
     PRINT ERROR_MESSAGE();
-    IF DATABASEPROPERTYEX(N'DauChanDiSan', 'UserAccess') = 'SINGLE_USER'
+    IF @ResetDatabase = 1 AND DATABASEPROPERTYEX(N'DauChanDiSan', 'UserAccess') = 'SINGLE_USER'
     BEGIN TRY
         ALTER DATABASE [DauChanDiSan] SET MULTI_USER;
     END TRY
@@ -37,9 +42,20 @@ END CATCH;
 GO
 USE [DauChanDiSan];
 GO
-IF DB_NAME() <> N'DauChanDiSan'
+IF DB_NAME() <> N'DauChanDiSan' OR NOT EXISTS (SELECT 1 FROM #DCDSInstall)
 BEGIN
-    RAISERROR(N'Không thể chuyển sang CSDL vừa tạo.', 16, 1);
+    RAISERROR(N'Không thể mở CSDL đích.', 16, 1);
+    SET NOEXEC ON;
+END;
+GO
+-- Báo lỗi trước khi SQL Server biên dịch các batch còn lại với NOEXEC.
+-- Không chạy lại phần khởi tạo, dữ liệu hành trình hay ảnh mẫu khi nâng cấp.
+IF EXISTS (SELECT 1 FROM #DCDSInstall WHERE Fresh=0)
+BEGIN
+    IF OBJECT_ID(N'dbo.PhienBanCSDL',N'U') IS NULL OR COL_LENGTH(N'dbo.NguoiDung',N'FirebaseUid') IS NULL
+        RAISERROR(N'CSDL không thuộc bản DauChanDiSan được hỗ trợ. Không thay đổi dữ liệu.',16,1);
+    ELSE
+        UPDATE #DCDSInstall SET Ready=1;
     SET NOEXEC ON;
 END;
 GO
@@ -73,14 +89,6 @@ CREATE TABLE dbo.NguoiDung (
     LanDongBoUtc datetime2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
     CHECK (LEN(LTRIM(FirebaseUid)) > 0 AND DATALENGTH(FirebaseUid) = DATALENGTH(RTRIM(FirebaseUid))),
     CHECK (LEN(LTRIM(HoTen)) > 0 AND (EmailDaXacMinh = 0 OR Email IS NOT NULL))
-);
-CREATE TABLE dbo.LoiMoiTaiKhoan (
-    LoiMoiId int IDENTITY PRIMARY KEY,
-    Email nvarchar(254) COLLATE Latin1_General_100_BIN2 NOT NULL UNIQUE,
-    HoTen nvarchar(120) NOT NULL,
-    QuanTriId int NOT NULL REFERENCES dbo.NguoiDung(NguoiDungId),
-    HetHanUtc datetime2(3) NOT NULL DEFAULT DATEADD(day,7,SYSUTCDATETIME()),
-    CHECK (Email = LOWER(Email) AND LEN(TRIM(HoTen)) > 0)
 );
 CREATE TABLE dbo.NguoiDungVaiTro (
     NguoiDungId int NOT NULL REFERENCES dbo.NguoiDung(NguoiDungId),
@@ -1642,7 +1650,7 @@ BEGIN
     IF XACT_STATE() <> 0 ROLLBACK;
     THROW 51190, N'Khởi tạo thất bại. Xem lỗi xuất hiện trước thông báo này.', 1;
 END;
-IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo') AND is_ms_shipped = 0) <> 42
+IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo') AND is_ms_shipped = 0) <> 41
    OR (SELECT COUNT(*) FROM sys.procedures WHERE schema_id = SCHEMA_ID('dbo') AND name LIKE 'usp[_]%') <> 16
    OR (SELECT COUNT(*) FROM sys.views WHERE schema_id = SCHEMA_ID('dbo') AND name LIKE 'vw[_]%') <> 6
    OR (SELECT COUNT(*) FROM sys.objects WHERE schema_id = SCHEMA_ID('dbo') AND type IN ('FN','IF') AND name LIKE 'fn[_]%') <> 2
@@ -1650,7 +1658,7 @@ IF (SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo') AND is_ms
    OR EXISTS (
         SELECT 1 FROM sys.tables t
         JOIN sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0,1)
-        WHERE t.schema_id = SCHEMA_ID('dbo') AND t.is_ms_shipped = 0 AND t.name NOT IN ('GioThamQuan', 'LoiMoiTaiKhoan')
+        WHERE t.schema_id = SCHEMA_ID('dbo') AND t.is_ms_shipped = 0 AND t.name <> 'GioThamQuan'
         GROUP BY t.object_id HAVING SUM(p.rows) = 0
    )
 BEGIN
@@ -2885,147 +2893,6 @@ BEGIN
 END;
 GO
 
--- Thử thách, minh chứng và sổ điểm cộng đồng
--- Community: credit is derived from persisted evidence, never from page views or trip flags.
-SET QUOTED_IDENTIFIER ON;
-SET ANSI_NULLS ON;
-SET XACT_ABORT ON;
-IF DB_NAME() <> N'DauChanDiSan' THROW 51150, N'Chỉ chạy trên DauChanDiSan.', 1;
-BEGIN TRANSACTION;
-IF OBJECT_ID('dbo.ThuThach','U') IS NULL
-BEGIN
-    CREATE TABLE dbo.ThuThach(
-        ThuThachId int IDENTITY PRIMARY KEY, Ten nvarchar(160) NOT NULL, MoTa nvarchar(600) NOT NULL,
-        Loai varchar(20) NOT NULL CHECK(Loai IN ('CHECK_IN','KIEN_THUC','TINH_THANH','TRAI_NGHIEM','NHAT_KY','DONG_GOP')),
-        DiSanId int NULL REFERENCES dbo.DiSan(DiSanId), TinhThanhId int NULL REFERENCES dbo.TinhThanh(TinhThanhId),
-        LoaiDiSanId int NULL REFERENCES dbo.LoaiDiSan(LoaiDiSanId), TraiNghiemId int NULL REFERENCES dbo.TraiNghiem(TraiNghiemId),
-        MucTieu int NOT NULL CHECK(MucTieu BETWEEN 1 AND 1000), DiemThuong int NOT NULL CHECK(DiemThuong=0 OR DiemThuong BETWEEN 20 AND 100),
-        TenHuyHieu nvarchar(120) NULL, BatDauUtc datetime2(3) NOT NULL, KetThucUtc datetime2(3) NULL,
-        HoatDong bit NOT NULL DEFAULT 1,
-        CHECK (KetThucUtc IS NULL OR KetThucUtc>BatDauUtc), CHECK(Loai<>'NHAT_KY' OR DiemThuong=0),
-        CHECK (IIF(DiSanId IS NULL,0,1)+IIF(TinhThanhId IS NULL,0,1)+IIF(LoaiDiSanId IS NULL,0,1)+IIF(TraiNghiemId IS NULL,0,1)<=1),
-        CHECK ((DiSanId IS NULL AND TraiNghiemId IS NULL) OR MucTieu=1),
-        CHECK ((DiSanId IS NULL AND LoaiDiSanId IS NULL) OR Loai IN ('CHECK_IN','KIEN_THUC')),
-        CHECK (TraiNghiemId IS NULL OR Loai='TRAI_NGHIEM'), CHECK (TinhThanhId IS NULL OR Loai IN ('CHECK_IN','KIEN_THUC','TRAI_NGHIEM'))
-    );
-    CREATE TABLE dbo.TamDungThuThach(
-        Id bigint IDENTITY PRIMARY KEY, ThuThachId int NOT NULL REFERENCES dbo.ThuThach(ThuThachId),
-        TuUtc datetime2(3) NOT NULL, DenUtc datetime2(3) NULL);
-    CREATE UNIQUE INDEX UX_TamDung ON dbo.TamDungThuThach(ThuThachId) WHERE DenUtc IS NULL;
-    CREATE TABLE dbo.ThuHoiDiem(
-        NguoiDungId int NOT NULL REFERENCES dbo.NguoiDung(NguoiDungId), Loai varchar(20) NOT NULL,
-        NguonId bigint NOT NULL, QuanTriId int NOT NULL REFERENCES dbo.NguoiDung(NguoiDungId),
-        LyDo nvarchar(500) NOT NULL CHECK(LEN(TRIM(LyDo))>0), ThuHoiLucUtc datetime2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
-        PRIMARY KEY(NguoiDungId,Loai,NguonId));
-    DECLARE @Start datetime2(3)='2020-01-01';
-    INSERT dbo.ThuThach(Ten,MoTa,Loai,MucTieu,DiemThuong,TenHuyHieu,BatDauUtc) VALUES
-    (N'Chạm ngõ di sản',N'Check-in GPS tại một di sản.', 'CHECK_IN',1,0,N'Bước chân đầu tiên',@Start),
-    (N'Đọc chuyện xưa',N'Vượt qua bài kiểm tra của ba di sản khác nhau.', 'KIEN_THUC',3,20,N'Người đọc chuyện xưa',@Start),
-    (N'Qua miền đất mới',N'Check-in GPS tại hai tỉnh, thành phố khác nhau.', 'TINH_THANH',2,30,N'Người đi muôn nơi',@Start),
-    (N'Học từ người bản địa',N'Tham gia một trải nghiệm và được đối tác xác nhận đã tham gia.', 'TRAI_NGHIEM',1,0,N'Bạn của làng nghề',@Start),
-    (N'Ký ức trên đường',N'Lưu một ghi chép có liên kết với check-in GPS. Huy hiệu cá nhân, không tính điểm.', 'NHAT_KY',1,0,N'Người lưu giữ ký ức',@Start),
-    (N'Góp chuyện di sản',N'Có một đóng góp mới, không trùng nội dung, được duyệt.', 'DONG_GOP',1,0,N'Người gìn giữ',@Start);
-    INSERT dbo.ThuThach(Ten,MoTa,Loai,MucTieu,DiemThuong,TenHuyHieu,BatDauUtc,TinhThanhId)
-    SELECT N'Một vòng xứ Huế',N'Check-in GPS tại hai di sản khác nhau ở Huế.', 'CHECK_IN',2,30,N'Dấu chân cố đô',@Start,t.TinhThanhId
-    FROM dbo.TinhThanh t WHERE t.Ma='HUE' AND (SELECT COUNT(*) FROM dbo.vw_DiSanCongKhai d WHERE d.TinhThanhId=t.TinhThanhId)>=2;
-    INSERT dbo.ThuThach(Ten,MoTa,Loai,MucTieu,DiemThuong,TenHuyHieu,BatDauUtc,DiSanId)
-    SELECT N'Am hiểu Đại Nội',N'Vượt qua bài kiểm tra sau khi đọc tư liệu về Đại Nội Huế.', 'KIEN_THUC',1,0,N'Am hiểu Đại Nội',@Start,d.DiSanId
-    FROM dbo.vw_DiSanCongKhai d JOIN dbo.BaiKiemTraDiSan b ON d.DiSanId=b.DiSanId WHERE d.Slug='dai-noi-hue';
-END;
-GO
-CREATE OR ALTER TRIGGER dbo.tr_ThuThach_TamDung ON dbo.ThuThach AFTER INSERT,UPDATE AS
-BEGIN
-    SET NOCOUNT ON;
-    DECLARE @Now datetime2(3)=SYSUTCDATETIME();
-    UPDATE p SET DenUtc=@Now FROM dbo.TamDungThuThach p JOIN inserted i ON i.ThuThachId=p.ThuThachId
-    WHERE p.DenUtc IS NULL AND i.HoatDong=1;
-    INSERT dbo.TamDungThuThach(ThuThachId,TuUtc)
-    SELECT i.ThuThachId,CASE WHEN d.ThuThachId IS NULL THEN i.BatDauUtc ELSE @Now END FROM inserted i
-    LEFT JOIN deleted d ON d.ThuThachId=i.ThuThachId WHERE i.HoatDong=0 AND ISNULL(d.HoatDong,1)=1;
-END;
-GO
--- One proof per action. Keep repeated visits for time-limited challenges, never for repeat base points.
-CREATE OR ALTER VIEW dbo.vw_MinhChung AS
-WITH Gop AS (
-    SELECT g.*, ROW_NUMBER() OVER(PARTITION BY g.NguoiDungId,LOWER(TRIM(g.NoiDung)) ORDER BY g.DuyetLucUtc,g.DongGopId) Lan
-    FROM dbo.DongGopDiSan g WHERE g.TrangThai='DA_DUYET' AND g.NguoiDuyetId<>g.NguoiDungId AND g.TieuDe NOT LIKE N'[[]DEMO]%'
-), E AS (
-    SELECT k.NguoiDungId,'CHECK_IN' Loai,k.CheckInId NguonId,k.DiSanId,CAST(NULL AS int) TraiNghiemId,k.ThoiGianUtc LucUtc,
-        CAST(NULL AS nvarchar(200)) Ten,30 Diem FROM dbo.CheckInDiSan k WHERE ISNULL(k.GhiChu,'') NOT LIKE N'[[]DEMO]%'
-    UNION ALL SELECT p.NguoiDungId,'KIEN_THUC',p.DiSanId,p.DiSanId,NULL,p.NhanLucUtc,NULL,10 FROM dbo.DiemDiSan p
-    UNION ALL SELECT y.NguoiDungId,'TRAI_NGHIEM',y.YeuCauId,e.DiSanId,y.TraiNghiemId,y.XuLyLucUtc,e.Ten,40
-        FROM dbo.YeuCauThamGia y JOIN dbo.TraiNghiem e ON e.TraiNghiemId=y.TraiNghiemId
-        WHERE y.TrangThai='DA_THAM_GIA' AND y.NguoiXuLyId<>y.NguoiDungId
-          AND e.Slug NOT LIKE 'demo-hoi-an-%' AND e.Ten NOT LIKE N'[[]DEMO]%'
-    UNION ALL SELECT NguoiDungId,'DONG_GOP',DongGopId,DiSanCongKhaiId,NULL,DuyetLucUtc,TieuDe,25 FROM Gop WHERE Lan=1
-)
-SELECT e.NguoiDungId,e.Loai,e.NguonId,e.DiSanId,e.TraiNghiemId,d.TinhThanhId,d.LoaiDiSanId,e.LucUtc,COALESCE(e.Ten,d.Ten) Ten,e.Diem,
-       CASE WHEN e.Loai='DONG_GOP' THEN e.NguonId ELSE COALESCE(e.TraiNghiemId,e.DiSanId) END DoiTuongId,
-       r.ThuHoiLucUtc,r.LyDo LyDoThuHoi
-FROM E e JOIN dbo.DiSan d ON d.DiSanId=e.DiSanId JOIN dbo.NguoiDung n ON n.NguoiDungId=e.NguoiDungId
-LEFT JOIN dbo.ThuHoiDiem r ON r.NguoiDungId=e.NguoiDungId AND r.Loai=e.Loai AND r.NguonId=e.NguonId
-WHERE n.FirebaseUid NOT IN ('demo-admin','demo-lan','demo-khoi','demo-doi-tac','demo-van-hoa')
-  AND n.FirebaseUid NOT LIKE N'demo-khach-%'
-  AND d.Slug<>'my-home-demo-thanh-khe' AND e.LucUtc<=SYSUTCDATETIME();
-GO
-CREATE OR ALTER VIEW dbo.vw_TienDoThuThach AS
-WITH E AS (
-    SELECT m.NguoiDungId,v.Loai,m.NguonId,m.DiSanId,m.TraiNghiemId,m.TinhThanhId,m.LoaiDiSanId,v.LucUtc,v.DoiTuongId
-    FROM dbo.vw_MinhChung m
-    CROSS APPLY (
-        SELECT m.Loai,m.LucUtc,m.DoiTuongId
-        UNION ALL SELECT 'TINH_THANH',m.LucUtc,m.TinhThanhId WHERE m.Loai='CHECK_IN'
-        UNION ALL SELECT 'NHAT_KY',j.TaoLucUtc,m.DiSanId FROM dbo.NhatKyHanhTrinh j WHERE m.Loai='CHECK_IN' AND j.CheckInId=m.NguonId
-    ) v(Loai,LucUtc,DoiTuongId) WHERE m.ThuHoiLucUtc IS NULL
-), Matched AS (
-    SELECT e.NguoiDungId,t.ThuThachId,t.MucTieu,e.LucUtc,e.NguonId,e.DoiTuongId,
-        ROW_NUMBER() OVER(PARTITION BY e.NguoiDungId,t.ThuThachId,e.DoiTuongId ORDER BY e.LucUtc,e.NguonId) Lan
-    FROM E e JOIN dbo.ThuThach t ON t.Loai=e.Loai AND e.LucUtc>=t.BatDauUtc AND (t.KetThucUtc IS NULL OR e.LucUtc<t.KetThucUtc)
-        AND (t.DiSanId IS NULL OR t.DiSanId=e.DiSanId) AND (t.TraiNghiemId IS NULL OR t.TraiNghiemId=e.TraiNghiemId)
-        AND (t.TinhThanhId IS NULL OR t.TinhThanhId=e.TinhThanhId) AND (t.LoaiDiSanId IS NULL OR t.LoaiDiSanId=e.LoaiDiSanId)
-    WHERE NOT EXISTS (SELECT 1 FROM dbo.TamDungThuThach p WHERE p.ThuThachId=t.ThuThachId AND e.LucUtc>=p.TuUtc AND (p.DenUtc IS NULL OR e.LucUtc<p.DenUtc))
-), Steps AS (
-    SELECT *,ROW_NUMBER() OVER(PARTITION BY NguoiDungId,ThuThachId ORDER BY LucUtc,NguonId) Buoc FROM Matched WHERE Lan=1
-)
-SELECT NguoiDungId,ThuThachId,COUNT(*) SoDaDat,MAX(CASE WHEN Buoc=MucTieu THEN LucUtc END) HoanThanhLucUtc,
-       MAX(CASE WHEN Buoc=MucTieu THEN NguonId END) MinhChungId
-FROM Steps WHERE Buoc<=MucTieu GROUP BY NguoiDungId,ThuThachId;
-GO
-CREATE OR ALTER VIEW dbo.vw_SoDiem AS
-WITH FirstEvents AS (
-    -- A revoked visit stays in the audit trail. The next valid proof may qualify instead.
-    SELECT m.*, 1+COUNT(CASE WHEN m.ThuHoiLucUtc IS NULL THEN 1 END) OVER(PARTITION BY m.NguoiDungId,m.Loai,m.DoiTuongId
-            ORDER BY m.LucUtc,m.NguonId ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) Lan,
-        1+COUNT(CASE WHEN m.ThuHoiLucUtc IS NULL THEN 1 END) OVER(PARTITION BY m.NguoiDungId,m.Loai,m.TinhThanhId
-            ORDER BY m.LucUtc,m.NguonId ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) LanTinh
-    FROM dbo.vw_MinhChung m
-), Points AS (
-    SELECT f.NguoiDungId,v.Loai,f.NguonId,v.LyDo,v.Diem,f.LucUtc,f.NguonId MinhChungId,f.Loai LoaiMinhChung,f.ThuHoiLucUtc,f.LyDoThuHoi
-    FROM FirstEvents f JOIN dbo.TinhThanh t ON t.TinhThanhId=f.TinhThanhId
-    CROSS APPLY (
-        SELECT f.Loai,CONCAT(CASE f.Loai WHEN 'CHECK_IN' THEN N'Check-in: ' WHEN 'KIEN_THUC' THEN N'Bài kiểm tra: '
-            WHEN 'TRAI_NGHIEM' THEN N'Đã tham gia: ' ELSE N'Đóng góp được duyệt: ' END,f.Ten),f.Diem WHERE f.Lan=1
-        UNION ALL SELECT 'TINH_THANH',CONCAT(N'Tỉnh thành đầu tiên: ',t.Ten),20 WHERE f.Loai='CHECK_IN' AND f.LanTinh=1
-    ) v(Loai,LyDo,Diem)
-    UNION ALL
-    SELECT p.NguoiDungId,'THU_THACH',t.ThuThachId,CONCAT(N'Thử thách: ',t.Ten),t.DiemThuong,p.HoanThanhLucUtc,p.MinhChungId,
-        CASE WHEN t.Loai='TINH_THANH' THEN 'CHECK_IN' ELSE t.Loai END,NULL,NULL
-    FROM dbo.vw_TienDoThuThach p JOIN dbo.ThuThach t ON t.ThuThachId=p.ThuThachId WHERE p.HoanThanhLucUtc IS NOT NULL AND t.DiemThuong>0
-)
-SELECT p.NguoiDungId,p.Loai,p.NguonId,p.LyDo,p.Diem,p.LucUtc,p.MinhChungId,p.LoaiMinhChung,
-       COALESCE(r.ThuHoiLucUtc,p.ThuHoiLucUtc) ThuHoiLucUtc,COALESCE(r.LyDo,p.LyDoThuHoi) LyDoThuHoi
-FROM Points p LEFT JOIN dbo.ThuHoiDiem r ON r.NguoiDungId=p.NguoiDungId AND r.Loai=p.Loai AND r.NguonId=p.NguonId;
-GO
-CREATE OR ALTER VIEW dbo.vw_XepHangDiSan AS
-SELECT DENSE_RANK() OVER(ORDER BY SUM(p.Diem) DESC) AS Hang,n.NguoiDungId,n.HoTen,n.AnhDaiDienPath,
-       SUM(p.Diem) AS Diem,COUNT(CASE WHEN p.Loai='KIEN_THUC' THEN 1 END) AS SoBai
-FROM dbo.vw_SoDiem p JOIN dbo.NguoiDung n ON n.NguoiDungId=p.NguoiDungId AND n.HoatDong=1
-WHERE p.ThuHoiLucUtc IS NULL GROUP BY n.NguoiDungId,n.HoTen,n.AnhDaiDienPath;
-GO
-COMMIT TRANSACTION;
-GO
-
-
 -- ================================================================
 -- 3. Dữ liệu mẫu theo tài khoản demo
 -- ================================================================
@@ -3581,27 +3448,6 @@ BEGIN TRY
 
     COMMIT TRANSACTION;
 
-    ----------------------------------------------------------------------
-    -- 5. Kết quả để so sánh với các ô trên trang Hồ sơ
-    ----------------------------------------------------------------------
-    SELECT
-        u.NguoiDungId, u.HoTen,
-        COALESCE(r.Diem, 0) AS Diem,
-        r.Hang,
-        (SELECT COUNT(DISTINCT c.DiSanId)
-         FROM dbo.CheckInDiSan c
-         WHERE c.NguoiDungId = u.NguoiDungId) AS DiSanDaDen,
-        (SELECT COUNT(*)
-         FROM dbo.NhatKyHanhTrinh n
-         JOIN dbo.HanhTrinh h ON h.HanhTrinhId = n.HanhTrinhId
-         WHERE h.NguoiDungId = u.NguoiDungId) AS KhoanhKhac,
-        (SELECT COUNT(*)
-         FROM dbo.DongGopDiSan d
-         WHERE d.NguoiDungId = u.NguoiDungId) AS DongGop
-    FROM @Targets t
-    JOIN dbo.NguoiDung u ON u.NguoiDungId = t.NguoiDungId
-    LEFT JOIN dbo.vw_XepHangDiSan r ON r.NguoiDungId = u.NguoiDungId
-    ORDER BY CASE WHEN u.NguoiDungId = @ProfileId THEN 0 ELSE 1 END, u.NguoiDungId;
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -3886,10 +3732,233 @@ JOIN dbo.DichVuBangGiaMuc AS m ON m.DichVuId = d.DichVuId
 ORDER BY d.Slug, m.ThuTu, m.MaMuc;
 GO
 
--- Bộ sưu tập cá nhân.
+-- Kết thúc phần chỉ dành cho cài mới.
+UPDATE #DCDSInstall SET Ready=1 WHERE Fresh=1;
+GO
+SET NOEXEC OFF;
+GO
+-- Chỉ tiếp tục nếu đã mở đúng CSDL và có trạng thái từ bước khởi tạo.
+IF DB_NAME() <> N'DauChanDiSan' OR NOT EXISTS (SELECT 1 FROM #DCDSInstall WHERE Ready=1)
+BEGIN
+    RAISERROR(N'Chưa hoàn tất khởi tạo hoặc không mở được CSDL đích.',16,1);
+    SET NOEXEC ON;
+END;
+GO
+SET NOCOUNT ON;
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET NUMERIC_ROUNDABORT OFF;
 SET XACT_ABORT ON;
+GO
+-- 5. Cả hai bản phát hành trước đều có mốc 1.4.0. Không đoán cấu trúc CSDL lạ.
+IF EXISTS (
+    SELECT 1 FROM (VALUES
+        (N'PhienBanCSDL'),(N'NguoiDung'),(N'NguoiDungVaiTro'),(N'VaiTro'),(N'TinhThanh'),
+        (N'LoaiDiSan'),(N'ChuDe'),(N'SoThichNguoiDung'),(N'DiSan'),(N'DiSanChuDe'),(N'TuLieuDiSan'),
+        (N'MediaDiSan'),(N'GioThamQuan'),(N'DoiTac'),(N'ThanhVienDoiTac'),(N'TraiNghiem'),
+        (N'MediaTraiNghiem'),(N'LichTraiNghiem'),(N'YeuCauThamGia'),(N'DiSanYeuThich'),
+        (N'HoiThoaiAI'),(N'TinNhanAI'),(N'NguonTraLoiAI'),(N'HanhTrinh'),(N'DiemHanhTrinh'),
+        (N'CheckInDiSan'),(N'HanhTrinhCheckIn'),(N'NhatKyHanhTrinh'),(N'MediaNhatKy'),
+        (N'HuyHieu'),(N'NhiemVu'),(N'CauHoiNhiemVu'),(N'LuaChonCauHoi'),(N'KetQuaTraLoi'),
+        (N'TienDoNhiemVu'),(N'HuyHieuNguoiDung'),(N'DanhGiaDiSan'),(N'DanhGiaTraiNghiem'),
+        (N'MoHinhGoiY'),(N'LuotGoiY'),(N'ChiTietGoiY'),(N'SuKienTuongTac'),(N'DongGopDiSan'),
+        (N'MaDangKyEmail'),(N'BaiKiemTraDiSan'),(N'DiemDiSan'),(N'DonDangKyDoiTac'),
+        (N'DichVuDuLich'),(N'GiaDichVuDuLich'),(N'DichVuHinhAnh'),(N'DichVuBangGiaMuc')
+    ) AS requiredTable(Ten) WHERE OBJECT_ID(N'dbo.'+Ten,N'U') IS NULL
+) OR COL_LENGTH(N'dbo.PhienBanCSDL', N'PhienBan') IS NULL
+  OR COL_LENGTH(N'dbo.NguoiDung', N'FirebaseUid') IS NULL
+  OR COL_LENGTH(N'dbo.DichVuDuLich', N'KhuVuc') IS NULL
+  OR COL_LENGTH(N'dbo.DiemHanhTrinh', N'DichVuId') IS NULL
+  OR COL_LENGTH(N'dbo.HanhTrinh', N'NganSachVnd') IS NULL
+  OR OBJECT_ID(N'dbo.usp_DongBoFirebase',N'P') IS NULL
+  OR OBJECT_ID(N'dbo.fn_DiSanGan',N'IF') IS NULL
+  OR OBJECT_ID(N'dbo.vw_DichVuDuLichCongKhai',N'V') IS NULL
+BEGIN
+    RAISERROR(N'Cấu trúc không thuộc bản DauChanDiSan được hỗ trợ. Không nâng cấp.',16,1);
+    SET NOEXEC ON;
+END;
+GO
+-- 1.4.0 -> 1.5.0: một giao dịch, khóa theo CSDL và ghi phiên bản sau cùng.
 BEGIN TRY
     BEGIN TRANSACTION;
+    DECLARE @LockResult int;
+    EXEC @LockResult = sys.sp_getapplock @Resource=N'DauChanDiSan:Schema',
+        @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=15000;
+    IF @LockResult < 0 THROW 51400, N'Đang có phiên nâng cấp khác. Hãy thử lại sau.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.PhienBanCSDL WHERE PhienBan='1.4.0')
+       OR EXISTS (SELECT 1 FROM dbo.PhienBanCSDL WHERE PhienBan NOT IN ('1.0.0','1.4.0','1.5.0'))
+        THROW 51401, N'Phiên bản CSDL không được hỗ trợ. Không nâng cấp hoặc hạ phiên bản.', 1;
+    IF EXISTS (SELECT 1 FROM dbo.PhienBanCSDL WHERE PhienBan='1.5.0')
+    BEGIN
+        IF COL_LENGTH(N'dbo.LoiMoiTaiKhoan',N'HetHanUtc') IS NULL
+           OR COL_LENGTH(N'dbo.XepHangMau',N'Diem') IS NULL
+           OR COL_LENGTH(N'dbo.NhatKyHanhTrinh',N'DiemHanhTrinhId') IS NULL
+           OR OBJECT_ID(N'dbo.vw_SoDiem',N'V') IS NULL
+           OR OBJECT_ID(N'dbo.vw_TienDoDiemHanhTrinh',N'V') IS NULL
+            THROW 51405, N'Cấu trúc không khớp phiên bản 1.5.0. Kiểm tra bản sao lưu.', 1;
+        COMMIT TRANSACTION;
+        PRINT N'DauChanDiSan đã ở phiên bản 1.5.0. Không cần cập nhật.';
+        RETURN;
+    END;
+
+    IF OBJECT_ID(N'dbo.LoiMoiTaiKhoan', N'U') IS NULL
+        CREATE TABLE dbo.LoiMoiTaiKhoan (
+            LoiMoiId int IDENTITY PRIMARY KEY,
+            Email nvarchar(254) COLLATE Latin1_General_100_BIN2 NOT NULL UNIQUE,
+            HoTen nvarchar(120) NOT NULL,
+            QuanTriId int NOT NULL REFERENCES dbo.NguoiDung(NguoiDungId),
+            HetHanUtc datetime2(3) NOT NULL DEFAULT DATEADD(day,7,SYSUTCDATETIME()),
+            CHECK (Email = LOWER(Email) AND LEN(TRIM(HoTen)) > 0)
+        );
+
+    -- Thử thách và sổ điểm. Tách batch DDL để lỗi biên dịch cũng được hoàn tác.
+    DECLARE @NewChallenges bit = IIF(OBJECT_ID(N'dbo.ThuThach', N'U') IS NULL, 1, 0);
+    IF @NewChallenges=1
+    BEGIN
+        CREATE TABLE dbo.ThuThach(
+            ThuThachId int IDENTITY PRIMARY KEY, Ten nvarchar(160) NOT NULL, MoTa nvarchar(600) NOT NULL,
+            Loai varchar(20) NOT NULL CHECK(Loai IN ('CHECK_IN','KIEN_THUC','TINH_THANH','TRAI_NGHIEM','NHAT_KY','DONG_GOP')),
+            DiSanId int NULL REFERENCES dbo.DiSan(DiSanId), TinhThanhId int NULL REFERENCES dbo.TinhThanh(TinhThanhId),
+            LoaiDiSanId int NULL REFERENCES dbo.LoaiDiSan(LoaiDiSanId), TraiNghiemId int NULL REFERENCES dbo.TraiNghiem(TraiNghiemId),
+            MucTieu int NOT NULL CHECK(MucTieu BETWEEN 1 AND 1000), DiemThuong int NOT NULL CHECK(DiemThuong=0 OR DiemThuong BETWEEN 20 AND 100),
+            TenHuyHieu nvarchar(120) NULL, BatDauUtc datetime2(3) NOT NULL, KetThucUtc datetime2(3) NULL,
+            HoatDong bit NOT NULL DEFAULT 1,
+            CHECK (KetThucUtc IS NULL OR KetThucUtc>BatDauUtc), CHECK(Loai<>'NHAT_KY' OR DiemThuong=0),
+            CHECK (IIF(DiSanId IS NULL,0,1)+IIF(TinhThanhId IS NULL,0,1)+IIF(LoaiDiSanId IS NULL,0,1)+IIF(TraiNghiemId IS NULL,0,1)<=1),
+            CHECK ((DiSanId IS NULL AND TraiNghiemId IS NULL) OR MucTieu=1),
+            CHECK ((DiSanId IS NULL AND LoaiDiSanId IS NULL) OR Loai IN ('CHECK_IN','KIEN_THUC')),
+            CHECK (TraiNghiemId IS NULL OR Loai='TRAI_NGHIEM'), CHECK (TinhThanhId IS NULL OR Loai IN ('CHECK_IN','KIEN_THUC','TRAI_NGHIEM'))
+        );
+    END;
+    IF OBJECT_ID(N'dbo.TamDungThuThach', N'U') IS NULL
+        CREATE TABLE dbo.TamDungThuThach(
+            Id bigint IDENTITY PRIMARY KEY, ThuThachId int NOT NULL REFERENCES dbo.ThuThach(ThuThachId),
+            TuUtc datetime2(3) NOT NULL, DenUtc datetime2(3) NULL);
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.TamDungThuThach') AND name='UX_TamDung')
+        CREATE UNIQUE INDEX UX_TamDung ON dbo.TamDungThuThach(ThuThachId) WHERE DenUtc IS NULL;
+    IF OBJECT_ID(N'dbo.ThuHoiDiem', N'U') IS NULL
+        CREATE TABLE dbo.ThuHoiDiem(
+            NguoiDungId int NOT NULL REFERENCES dbo.NguoiDung(NguoiDungId), Loai varchar(20) NOT NULL,
+            NguonId bigint NOT NULL, QuanTriId int NOT NULL REFERENCES dbo.NguoiDung(NguoiDungId),
+            LyDo nvarchar(500) NOT NULL CHECK(LEN(TRIM(LyDo))>0), ThuHoiLucUtc datetime2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
+            PRIMARY KEY(NguoiDungId,Loai,NguonId));
+    IF @NewChallenges=1
+    BEGIN
+        DECLARE @Start datetime2(3)='2020-01-01';
+        INSERT dbo.ThuThach(Ten,MoTa,Loai,MucTieu,DiemThuong,TenHuyHieu,BatDauUtc) VALUES
+        (N'Chạm ngõ di sản',N'Check-in GPS tại một di sản.', 'CHECK_IN',1,0,N'Bước chân đầu tiên',@Start),
+        (N'Đọc chuyện xưa',N'Vượt qua bài kiểm tra của ba di sản khác nhau.', 'KIEN_THUC',3,20,N'Người đọc chuyện xưa',@Start),
+        (N'Qua miền đất mới',N'Check-in GPS tại hai tỉnh, thành phố khác nhau.', 'TINH_THANH',2,30,N'Người đi muôn nơi',@Start),
+        (N'Học từ người bản địa',N'Tham gia một trải nghiệm và được đối tác xác nhận đã tham gia.', 'TRAI_NGHIEM',1,0,N'Bạn của làng nghề',@Start),
+        (N'Ký ức trên đường',N'Lưu một ghi chép có liên kết với check-in GPS. Huy hiệu cá nhân, không tính điểm.', 'NHAT_KY',1,0,N'Người lưu giữ ký ức',@Start),
+        (N'Góp chuyện di sản',N'Có một đóng góp mới, không trùng nội dung, được duyệt.', 'DONG_GOP',1,0,N'Người gìn giữ',@Start);
+        INSERT dbo.ThuThach(Ten,MoTa,Loai,MucTieu,DiemThuong,TenHuyHieu,BatDauUtc,TinhThanhId)
+        SELECT N'Một vòng xứ Huế',N'Check-in GPS tại hai di sản khác nhau ở Huế.', 'CHECK_IN',2,30,N'Dấu chân cố đô',@Start,t.TinhThanhId
+        FROM dbo.TinhThanh t WHERE t.Ma='HUE' AND (SELECT COUNT(*) FROM dbo.vw_DiSanCongKhai d WHERE d.TinhThanhId=t.TinhThanhId)>=2;
+        INSERT dbo.ThuThach(Ten,MoTa,Loai,MucTieu,DiemThuong,TenHuyHieu,BatDauUtc,DiSanId)
+        SELECT N'Am hiểu Đại Nội',N'Vượt qua bài kiểm tra sau khi đọc tư liệu về Đại Nội Huế.', 'KIEN_THUC',1,0,N'Am hiểu Đại Nội',@Start,d.DiSanId
+        FROM dbo.vw_DiSanCongKhai d JOIN dbo.BaiKiemTraDiSan b ON d.DiSanId=b.DiSanId WHERE d.Slug='dai-noi-hue';
+    END;
+
+    EXEC sys.sp_executesql N'
+    CREATE OR ALTER TRIGGER dbo.tr_ThuThach_TamDung ON dbo.ThuThach AFTER INSERT,UPDATE AS
+    BEGIN
+        SET NOCOUNT ON;
+        DECLARE @Now datetime2(3)=SYSUTCDATETIME();
+        UPDATE p SET DenUtc=@Now FROM dbo.TamDungThuThach p JOIN inserted i ON i.ThuThachId=p.ThuThachId
+        WHERE p.DenUtc IS NULL AND i.HoatDong=1;
+        INSERT dbo.TamDungThuThach(ThuThachId,TuUtc)
+        SELECT i.ThuThachId,CASE WHEN d.ThuThachId IS NULL THEN i.BatDauUtc ELSE @Now END FROM inserted i
+        LEFT JOIN deleted d ON d.ThuThachId=i.ThuThachId WHERE i.HoatDong=0 AND ISNULL(d.HoatDong,1)=1;
+    END;';
+
+    EXEC sys.sp_executesql N'
+    -- One proof per action. Keep repeated visits for time-limited challenges, never for repeat base points.
+    CREATE OR ALTER VIEW dbo.vw_MinhChung AS
+    WITH Gop AS (
+        SELECT g.*, ROW_NUMBER() OVER(PARTITION BY g.NguoiDungId,LOWER(TRIM(g.NoiDung)) ORDER BY g.DuyetLucUtc,g.DongGopId) Lan
+        FROM dbo.DongGopDiSan g WHERE g.TrangThai=''DA_DUYET'' AND g.NguoiDuyetId<>g.NguoiDungId AND g.TieuDe NOT LIKE N''[[]DEMO]%''
+    ), E AS (
+        SELECT k.NguoiDungId,''CHECK_IN'' Loai,k.CheckInId NguonId,k.DiSanId,CAST(NULL AS int) TraiNghiemId,k.ThoiGianUtc LucUtc,
+            CAST(NULL AS nvarchar(200)) Ten,30 Diem FROM dbo.CheckInDiSan k WHERE ISNULL(k.GhiChu,'''') NOT LIKE N''[[]DEMO]%''
+        UNION ALL SELECT p.NguoiDungId,''KIEN_THUC'',p.DiSanId,p.DiSanId,NULL,p.NhanLucUtc,NULL,10 FROM dbo.DiemDiSan p
+        UNION ALL SELECT y.NguoiDungId,''TRAI_NGHIEM'',y.YeuCauId,e.DiSanId,y.TraiNghiemId,y.XuLyLucUtc,e.Ten,40
+            FROM dbo.YeuCauThamGia y JOIN dbo.TraiNghiem e ON e.TraiNghiemId=y.TraiNghiemId
+            WHERE y.TrangThai=''DA_THAM_GIA'' AND y.NguoiXuLyId<>y.NguoiDungId
+              AND e.Slug NOT LIKE ''demo-hoi-an-%'' AND e.Ten NOT LIKE N''[[]DEMO]%''
+        UNION ALL SELECT NguoiDungId,''DONG_GOP'',DongGopId,DiSanCongKhaiId,NULL,DuyetLucUtc,TieuDe,25 FROM Gop WHERE Lan=1
+    )
+    SELECT e.NguoiDungId,e.Loai,e.NguonId,e.DiSanId,e.TraiNghiemId,d.TinhThanhId,d.LoaiDiSanId,e.LucUtc,COALESCE(e.Ten,d.Ten) Ten,e.Diem,
+           CASE WHEN e.Loai=''DONG_GOP'' THEN e.NguonId ELSE COALESCE(e.TraiNghiemId,e.DiSanId) END DoiTuongId,
+           r.ThuHoiLucUtc,r.LyDo LyDoThuHoi
+    FROM E e JOIN dbo.DiSan d ON d.DiSanId=e.DiSanId JOIN dbo.NguoiDung n ON n.NguoiDungId=e.NguoiDungId
+    LEFT JOIN dbo.ThuHoiDiem r ON r.NguoiDungId=e.NguoiDungId AND r.Loai=e.Loai AND r.NguonId=e.NguonId
+    WHERE n.FirebaseUid NOT IN (''demo-admin'',''demo-lan'',''demo-khoi'',''demo-doi-tac'',''demo-van-hoa'')
+      AND n.FirebaseUid NOT LIKE N''demo-khach-%''
+      AND d.Slug<>''my-home-demo-thanh-khe'' AND e.LucUtc<=SYSUTCDATETIME();';
+
+    EXEC sys.sp_executesql N'
+    CREATE OR ALTER VIEW dbo.vw_TienDoThuThach AS
+    WITH E AS (
+        SELECT m.NguoiDungId,v.Loai,m.NguonId,m.DiSanId,m.TraiNghiemId,m.TinhThanhId,m.LoaiDiSanId,v.LucUtc,v.DoiTuongId
+        FROM dbo.vw_MinhChung m
+        CROSS APPLY (
+            SELECT m.Loai,m.LucUtc,m.DoiTuongId
+            UNION ALL SELECT ''TINH_THANH'',m.LucUtc,m.TinhThanhId WHERE m.Loai=''CHECK_IN''
+            UNION ALL SELECT ''NHAT_KY'',j.TaoLucUtc,m.DiSanId FROM dbo.NhatKyHanhTrinh j WHERE m.Loai=''CHECK_IN'' AND j.CheckInId=m.NguonId
+        ) v(Loai,LucUtc,DoiTuongId) WHERE m.ThuHoiLucUtc IS NULL
+    ), Matched AS (
+        SELECT e.NguoiDungId,t.ThuThachId,t.MucTieu,e.LucUtc,e.NguonId,e.DoiTuongId,
+            ROW_NUMBER() OVER(PARTITION BY e.NguoiDungId,t.ThuThachId,e.DoiTuongId ORDER BY e.LucUtc,e.NguonId) Lan
+        FROM E e JOIN dbo.ThuThach t ON t.Loai=e.Loai AND e.LucUtc>=t.BatDauUtc AND (t.KetThucUtc IS NULL OR e.LucUtc<t.KetThucUtc)
+            AND (t.DiSanId IS NULL OR t.DiSanId=e.DiSanId) AND (t.TraiNghiemId IS NULL OR t.TraiNghiemId=e.TraiNghiemId)
+            AND (t.TinhThanhId IS NULL OR t.TinhThanhId=e.TinhThanhId) AND (t.LoaiDiSanId IS NULL OR t.LoaiDiSanId=e.LoaiDiSanId)
+        WHERE NOT EXISTS (SELECT 1 FROM dbo.TamDungThuThach p WHERE p.ThuThachId=t.ThuThachId AND e.LucUtc>=p.TuUtc AND (p.DenUtc IS NULL OR e.LucUtc<p.DenUtc))
+    ), Steps AS (
+        SELECT *,ROW_NUMBER() OVER(PARTITION BY NguoiDungId,ThuThachId ORDER BY LucUtc,NguonId) Buoc FROM Matched WHERE Lan=1
+    )
+    SELECT NguoiDungId,ThuThachId,COUNT(*) SoDaDat,MAX(CASE WHEN Buoc=MucTieu THEN LucUtc END) HoanThanhLucUtc,
+           MAX(CASE WHEN Buoc=MucTieu THEN NguonId END) MinhChungId
+    FROM Steps WHERE Buoc<=MucTieu GROUP BY NguoiDungId,ThuThachId;';
+
+    EXEC sys.sp_executesql N'
+    CREATE OR ALTER VIEW dbo.vw_SoDiem AS
+    WITH FirstEvents AS (
+        -- A revoked visit stays in the audit trail. The next valid proof may qualify instead.
+        SELECT m.*, 1+COUNT(CASE WHEN m.ThuHoiLucUtc IS NULL THEN 1 END) OVER(PARTITION BY m.NguoiDungId,m.Loai,m.DoiTuongId
+                ORDER BY m.LucUtc,m.NguonId ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) Lan,
+            1+COUNT(CASE WHEN m.ThuHoiLucUtc IS NULL THEN 1 END) OVER(PARTITION BY m.NguoiDungId,m.Loai,m.TinhThanhId
+                ORDER BY m.LucUtc,m.NguonId ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) LanTinh
+        FROM dbo.vw_MinhChung m
+    ), Points AS (
+        SELECT f.NguoiDungId,v.Loai,f.NguonId,v.LyDo,v.Diem,f.LucUtc,f.NguonId MinhChungId,f.Loai LoaiMinhChung,f.ThuHoiLucUtc,f.LyDoThuHoi
+        FROM FirstEvents f JOIN dbo.TinhThanh t ON t.TinhThanhId=f.TinhThanhId
+        CROSS APPLY (
+            SELECT f.Loai,CONCAT(CASE f.Loai WHEN ''CHECK_IN'' THEN N''Check-in: '' WHEN ''KIEN_THUC'' THEN N''Bài kiểm tra: ''
+                WHEN ''TRAI_NGHIEM'' THEN N''Đã tham gia: '' ELSE N''Đóng góp được duyệt: '' END,f.Ten),f.Diem WHERE f.Lan=1
+            UNION ALL SELECT ''TINH_THANH'',CONCAT(N''Tỉnh thành đầu tiên: '',t.Ten),20 WHERE f.Loai=''CHECK_IN'' AND f.LanTinh=1
+        ) v(Loai,LyDo,Diem)
+        UNION ALL
+        SELECT p.NguoiDungId,''THU_THACH'',t.ThuThachId,CONCAT(N''Thử thách: '',t.Ten),t.DiemThuong,p.HoanThanhLucUtc,p.MinhChungId,
+            CASE WHEN t.Loai=''TINH_THANH'' THEN ''CHECK_IN'' ELSE t.Loai END,NULL,NULL
+        FROM dbo.vw_TienDoThuThach p JOIN dbo.ThuThach t ON t.ThuThachId=p.ThuThachId WHERE p.HoanThanhLucUtc IS NOT NULL AND t.DiemThuong>0
+    )
+    SELECT p.NguoiDungId,p.Loai,p.NguonId,p.LyDo,p.Diem,p.LucUtc,p.MinhChungId,p.LoaiMinhChung,
+           COALESCE(r.ThuHoiLucUtc,p.ThuHoiLucUtc) ThuHoiLucUtc,COALESCE(r.LyDo,p.LyDoThuHoi) LyDoThuHoi
+    FROM Points p LEFT JOIN dbo.ThuHoiDiem r ON r.NguoiDungId=p.NguoiDungId AND r.Loai=p.Loai AND r.NguonId=p.NguonId;';
+
+    EXEC sys.sp_executesql N'
+    CREATE OR ALTER VIEW dbo.vw_XepHangDiSan AS
+    SELECT DENSE_RANK() OVER(ORDER BY SUM(p.Diem) DESC) AS Hang,n.NguoiDungId,n.HoTen,n.AnhDaiDienPath,
+           SUM(p.Diem) AS Diem,COUNT(CASE WHEN p.Loai=''KIEN_THUC'' THEN 1 END) AS SoBai
+    FROM dbo.vw_SoDiem p JOIN dbo.NguoiDung n ON n.NguoiDungId=p.NguoiDungId AND n.HoatDong=1
+    WHERE p.ThuHoiLucUtc IS NULL GROUP BY n.NguoiDungId,n.HoTen,n.AnhDaiDienPath;';
+
+    -- Bộ sưu tập cá nhân.
     IF OBJECT_ID(N'dbo.TraiNghiemYeuThich', N'U') IS NULL
         CREATE TABLE dbo.TraiNghiemYeuThich (
             NguoiDungId int NOT NULL REFERENCES dbo.NguoiDung(NguoiDungId),
@@ -3910,49 +3979,31 @@ BEGIN TRY
         CREATE INDEX IX_DichVuYeuThich_NguoiDung_LuuLucUtc ON dbo.DichVuYeuThich (NguoiDungId, LuuLucUtc DESC);
     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.DiSanYeuThich') AND name = N'IX_DiSanYeuThich_NguoiDung_LuuLucUtc')
         CREATE INDEX IX_DiSanYeuThich_NguoiDung_LuuLucUtc ON dbo.DiSanYeuThich (NguoiDungId, LuuLucUtc DESC);
-    COMMIT TRANSACTION;
-END TRY
-BEGIN CATCH
-    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
-    THROW;
-END CATCH;
-GO
 
--- Giá vé tham khảo chính thức cho các di sản công khai (chỉ điền khi đang NULL).
-UPDATE dbo.DiSan
-SET GiaVeThamKhao = CASE Slug
-    WHEN N'pho-co-hoi-an'          THEN 80000
-    WHEN N'lang-gom-thanh-ha'      THEN 35000
-    WHEN N'thanh-dia-my-son'       THEN 100000
-    WHEN N'dai-noi-hue'            THEN 200000
-    WHEN N'lang-gom-bat-trang'     THEN 0
-    WHEN N'hoang-thanh-thang-long' THEN 100000
-    WHEN N'chua-thien-mu'          THEN 0
-    ELSE GiaVeThamKhao
-END
-WHERE GiaVeThamKhao IS NULL
-  AND Slug IN (
-      N'pho-co-hoi-an',
-      N'lang-gom-thanh-ha',
-      N'thanh-dia-my-son',
-      N'dai-noi-hue',
-      N'lang-gom-bat-trang',
-      N'hoang-thanh-thang-long',
-      N'chua-thien-mu'
-  );
-GO
+    -- Giá vé tham khảo chính thức cho các di sản công khai (chỉ điền khi đang NULL).
+    UPDATE dbo.DiSan
+    SET GiaVeThamKhao = CASE Slug
+        WHEN N'pho-co-hoi-an'          THEN 80000
+        WHEN N'lang-gom-thanh-ha'      THEN 35000
+        WHEN N'thanh-dia-my-son'       THEN 100000
+        WHEN N'dai-noi-hue'            THEN 200000
+        WHEN N'lang-gom-bat-trang'     THEN 0
+        WHEN N'hoang-thanh-thang-long' THEN 100000
+        WHEN N'chua-thien-mu'          THEN 0
+        ELSE GiaVeThamKhao
+    END
+    WHERE GiaVeThamKhao IS NULL
+      AND Slug IN (
+          N'pho-co-hoi-an',
+          N'lang-gom-thanh-ha',
+          N'thanh-dia-my-son',
+          N'dai-noi-hue',
+          N'lang-gom-bat-trang',
+          N'hoang-thanh-thang-long',
+          N'chua-thien-mu'
+      );
 
--- Tiến độ hành trình. Không tạo check-in, vé hoặc phần thưởng.
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-SET NOCOUNT ON;
-SET XACT_ABORT ON;
-IF DB_NAME() <> N'DauChanDiSan'
-    THROW 51330, N'Chỉ áp dụng cho DauChanDiSan.', 1;
-
-BEGIN TRY
-    BEGIN TRANSACTION;
-
+    -- Tiến độ hành trình.
     IF COL_LENGTH(N'dbo.DiemHanhTrinh', N'TrangThaiDiem') IS NULL
         ALTER TABLE dbo.DiemHanhTrinh ADD TrangThaiDiem varchar(12) NOT NULL
             CONSTRAINT DF_DiemHanhTrinh_TrangThaiDiem DEFAULT 'CHUA_DEN' WITH VALUES;
@@ -4025,21 +4076,7 @@ BEGIN TRY
     LEFT JOIN Ve v ON v.NguoiDungId = d.NguoiDungId AND v.TraiNghiemId = d.TraiNghiemId
         AND v.Ngay = d.NgayDuKien AND v.Lan = d.Lan;';
 
-    COMMIT TRANSACTION;
-END TRY
-BEGIN CATCH
-    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
-    THROW;
-END CATCH;
-GO
-
--- Sổ tay: giữ lại ghi chép khi điểm dừng bị xóa khỏi lịch trình.
-SET XACT_ABORT ON;
-IF DB_NAME() <> N'DauChanDiSan'
-    THROW 51141, N'Chỉ chạy trên DauChanDiSan.', 1;
-
-BEGIN TRY
-    BEGIN TRANSACTION;
+    -- Sổ tay và điểm dừng.
     IF COL_LENGTH(N'dbo.NhatKyHanhTrinh', N'DiemHanhTrinhId') IS NULL
         ALTER TABLE dbo.NhatKyHanhTrinh ADD DiemHanhTrinhId bigint NULL;
 
@@ -4089,29 +4126,8 @@ BEGIN
         SELECT NhatKyId, MaChiaSe, CongKhai, DiemHanhTrinhId, CheckInId
         FROM dbo.NhatKyHanhTrinh WHERE NhatKyId = @NhatKyId;
 END;');
-    COMMIT TRANSACTION;
-END TRY
-BEGIN CATCH
-    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
-    THROW;
-END CATCH;
 
-GO
-
--- Chuẩn hóa tên hiển thị sau khi đã tách dữ liệu mẫu khỏi sổ điểm.
-SET NOCOUNT ON;
-SET XACT_ABORT ON;
-SET QUOTED_IDENTIFIER ON;
-SET ANSI_NULLS ON;
-IF DB_NAME() <> N'DauChanDiSan'
-    THROW 51350, N'Chỉ cài đặt trên DauChanDiSan.', 1;
-IF @@TRANCOUNT <> 0 THROW 51351, 'Run in a fresh connection.', 1;
-IF CHARINDEX('e.Slug NOT LIKE ''demo-hoi-an-%''', ISNULL(OBJECT_DEFINITION(OBJECT_ID('dbo.vw_MinhChung')), N'')) = 0
-    THROW 51352, N'Chưa tạo được view loại trừ trải nghiệm mẫu khỏi sổ điểm.', 1;
-
-BEGIN TRY
-    BEGIN TRANSACTION;
-
+    -- Chỉ chuẩn hóa giá trị mẫu nhận diện được; không chạy lại bộ tạo hành trình.
     -- Match fixture identities, not arbitrary users with a similar UID or display name.
     DECLARE @Accounts TABLE (NguoiDungId int PRIMARY KEY);
     INSERT @Accounts
@@ -4255,25 +4271,7 @@ BEGIN TRY
            LaDuLieuDemo
     FROM dbo.vw_DichVuDuLichCongKhai;';
 
-    COMMIT TRANSACTION;
-END TRY
-BEGIN CATCH
-    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
-    THROW;
-END CATCH;
-GO
--- Hồ sơ khách hàng và bảng xếp hạng minh họa độc lập với sổ điểm.
--- Eight fictional member profiles. The display-only snapshots never enter the points ledger.
-IF DB_NAME() <> N'DauChanDiSan' OR @@TRANCOUNT <> 0
-    THROW 51401, N'Chỉ chạy riêng trên DauChanDiSan.', 1;
-SET XACT_ABORT ON;
-BEGIN TRY
-    BEGIN TRANSACTION;
-    DECLARE @LockResult int;
-    EXEC @LockResult = sys.sp_getapplock @Resource='DauChanDiSan:CustomerShowcase',
-        @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000;
-    IF @LockResult < 0 THROW 51402, N'Không thể khóa dữ liệu hồ sơ mẫu.', 1;
-
+    -- Hồ sơ và bảng xếp hạng minh họa, không ghi sổ điểm.
     IF OBJECT_ID(N'dbo.XepHangMau', N'U') IS NULL
         CREATE TABLE dbo.XepHangMau (
             NguoiDungId int NOT NULL REFERENCES dbo.NguoiDung(NguoiDungId),
@@ -4318,12 +4316,24 @@ BEGIN TRY
     ) s(Ma,Ky,DiSan,Tinh,Bai,DongGop,TraiNghiem)
     JOIN dbo.NguoiDung n ON n.FirebaseUid=CONCAT(N'demo-khach-',s.Ma) COLLATE Latin1_General_100_BIN2
     WHERE NOT EXISTS (SELECT 1 FROM dbo.XepHangMau x WHERE x.NguoiDungId=n.NguoiDungId AND x.Ky=s.Ky);
+
+    IF COL_LENGTH(N'dbo.LoiMoiTaiKhoan',N'HetHanUtc') IS NULL
+       OR COL_LENGTH(N'dbo.XepHangMau',N'Diem') IS NULL
+       OR COL_LENGTH(N'dbo.NhatKyHanhTrinh',N'DiemHanhTrinhId') IS NULL
+       OR OBJECT_ID(N'dbo.vw_SoDiem',N'V') IS NULL
+       OR OBJECT_ID(N'dbo.vw_TienDoDiemHanhTrinh',N'V') IS NULL
+        THROW 51404, N'Cấu trúc nâng cấp không đầy đủ.', 1;
+    INSERT dbo.PhienBanCSDL(PhienBan,GhiChu)
+    VALUES ('1.5.0', N'Lời mời, yêu thích, cộng đồng, tiến độ, sổ tay và bảng xếp hạng.');
     COMMIT TRANSACTION;
+    PRINT N'Đã hoàn tất cài đặt DauChanDiSan 1.5.0.';
 END TRY
 BEGIN CATCH
-    IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
     THROW;
 END CATCH;
 GO
 SET NOEXEC OFF;
+GO
+DROP TABLE IF EXISTS #DCDSInstall;
 GO
