@@ -10,7 +10,7 @@ Website khám phá di sản Việt Nam, tham gia trải nghiệm địa phương
 
 Dùng SQL Server 2022 hoặc mới hơn, .NET SDK 10, Node.js 24 và Python 3.11 hoặc 3.12. Các lệnh dưới đây dùng PowerShell và bắt đầu từ thư mục chứa README.
 
-1. Trong SSMS, chạy toàn bộ **DauChanDiSan.sql** trên instance dành cho demo. File đã bao gồm cấu trúc, các phần bổ sung và dữ liệu mẫu. Nếu đã có database bản trước trong ZIP gốc, bản nâng cấp dùng lại cùng schema. Khi muốn tạo dữ liệu mẫu mới, dùng instance thử riêng để giữ dữ liệu hiện tại.
+1. **Cảnh báo: chạy `DauChanDiSan.sql` sẽ xóa toàn bộ database `DauChanDiSan` nếu đã tồn tại**, ngắt các kết nối và hủy giao dịch chưa hoàn tất. Hãy sao lưu dữ liệu cần giữ, kiểm tra đúng instance và dừng ứng dụng trước khi chạy. Trong SSMS, mở New Query và chạy toàn bộ file này để tạo lại database, cấu trúc và dữ liệu mẫu. Không cần chạy thêm file SQL nào.
 2. Cấu hình và mở backend trong terminal thứ nhất.
 
 ```powershell
