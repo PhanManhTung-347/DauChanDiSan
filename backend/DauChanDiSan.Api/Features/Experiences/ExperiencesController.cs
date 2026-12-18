@@ -48,33 +48,62 @@ public sealed class ExperiencesController(DauChanDiSanDbContext db, CurrentUser 
             .ToListAsync(ct));
     }
 
+    private IQueryable<YeuCauThamGium> Attended(int id) => db.YeuCauThamGia.Where(x =>
+        x.TraiNghiemId == id && x.NguoiDungId == user.Id && x.TrangThai == "DA_THAM_GIA");
+
+    [HttpGet("{id:int}/danh-gia/toi"), Authorize(Policy = Roles.Account)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> MyReview(int id, CancellationToken ct)
+    {
+        await EnsurePublic(id, ct);
+        var attended = await Attended(id).AnyAsync(ct);
+        var review = await db.DanhGiaTraiNghiems.AsNoTracking().Where(x => x.TraiNghiemId == id && x.NguoiDungId == user.Id)
+            .Select(x => new { x.SoSao, x.NoiDung, x.AnhPath, x.VideoPath, x.CongKhai, x.TaoLucUtc }).SingleOrDefaultAsync(ct);
+        return Ok(new { daThamGia = attended, danhGia = review });
+    }
+
+    private static ApiFault ReviewHidden() => new(409, "Đánh giá đang được ẩn bởi quản trị viên; bạn không thể sửa hoặc xóa.");
+
     [HttpPut("{id:int}/danh-gia"), Authorize(Policy = Roles.Account)]
     public async Task<IActionResult> Review(int id, ReviewInput input, CancellationToken ct)
     {
         await EnsurePublic(id, ct);
-        var request = await db.YeuCauThamGia.Where(x => x.TraiNghiemId == id && x.NguoiDungId == user.Id
-                && x.TrangThai == "DA_THAM_GIA").OrderByDescending(x => x.YeuCauId)
-            .Select(x => (long?)x.YeuCauId).FirstOrDefaultAsync(ct) ?? throw ApiFault.Denied();
-
-        var row = await db.DanhGiaTraiNghiems.FindAsync([user.Id, id], ct);
-        if (row is null)
+        var request = await Attended(id).OrderByDescending(x => x.YeuCauId)
+            .Select(x => (long?)x.YeuCauId).FirstOrDefaultAsync(ct)
+            ?? throw new ApiFault(403, "Chỉ khách có vé đã tham gia mới được đánh giá.");
+        var mine = db.DanhGiaTraiNghiems.Where(x => x.NguoiDungId == user.Id && x.TraiNghiemId == id);
+        var old = await mine.AsNoTracking().Select(x => new { x.CongKhai, x.AnhPath, x.VideoPath }).SingleOrDefaultAsync(ct);
+        if (old?.CongKhai == false) throw ReviewHidden();
+        if (old?.AnhPath != input.AnhPath)
         {
-            row = new DanhGiaTraiNghiem { NguoiDungId = user.Id, TraiNghiemId = id,
-                TrangThaiYeuCau = "DA_THAM_GIA", CongKhai = true };
-            db.DanhGiaTraiNghiems.Add(row);
+            MediaValidation.RequireOwner(user.Id, input.AnhPath);
+            MediaValidation.RequireKind(input.AnhPath, null);
         }
-        if (row.AnhPath != input.AnhPath) MediaValidation.RequireOwner(user.Id, input.AnhPath);
-        if (row.VideoPath != input.VideoPath) MediaValidation.RequireOwner(user.Id, input.VideoPath);
-        (row.YeuCauId, row.SoSao, row.NoiDung, row.AnhPath, row.VideoPath) =
-            (request, input.SoSao, input.NoiDung, input.AnhPath, input.VideoPath);
-        await db.SaveChangesAsync(ct);
+        if (old?.VideoPath != input.VideoPath)
+        {
+            MediaValidation.RequireOwner(user.Id, input.VideoPath);
+            MediaValidation.RequireKind(null, input.VideoPath);
+        }
+        if (old is null)
+        {
+            db.DanhGiaTraiNghiems.Add(new DanhGiaTraiNghiem { NguoiDungId = user.Id, TraiNghiemId = id,
+                YeuCauId = request, TrangThaiYeuCau = "DA_THAM_GIA", CongKhai = true,
+                SoSao = input.SoSao, NoiDung = input.NoiDung, AnhPath = input.AnhPath, VideoPath = input.VideoPath });
+            await db.SaveChangesAsync(ct);
+        }
+        else if (await mine.Where(x => x.CongKhai).ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.SoSao, input.SoSao).SetProperty(x => x.NoiDung, input.NoiDung)
+            .SetProperty(x => x.AnhPath, input.AnhPath).SetProperty(x => x.VideoPath, input.VideoPath), ct) == 0)
+            throw new ApiFault(409, "Đánh giá vừa thay đổi. Hãy tải lại trước khi sửa.");
         return NoContent();
     }
 
     [HttpDelete("{id:int}/danh-gia"), Authorize(Policy = Roles.Account)]
     public async Task<IActionResult> DeleteOwnReview(int id, CancellationToken ct)
     {
-        await db.DanhGiaTraiNghiems.Where(x => x.TraiNghiemId == id && x.NguoiDungId == user.Id).ExecuteDeleteAsync(ct);
+        var mine = db.DanhGiaTraiNghiems.Where(x => x.TraiNghiemId == id && x.NguoiDungId == user.Id);
+        if (await mine.Where(x => x.CongKhai).ExecuteDeleteAsync(ct) == 0 && await mine.AnyAsync(ct))
+            throw ReviewHidden();
         return NoContent();
     }
 
@@ -112,7 +141,8 @@ public sealed class BookingsController(DauChanDiSanDbContext db, SqlProcedures s
         where b.NguoiDungId == user.Id && (id == null || b.YeuCauId == id)
         orderby b.YeuCauId descending
         select new BookingDto(b.YeuCauId, b.TraiNghiemId, e.Ten, b.LichTraiNghiemId,
-            b.LichTraiNghiem.BatDauUtc, b.SoNguoi, b.DonGiaDuKien, b.TrangThai, b.GhiChu, b.TaoLucUtc);
+            b.LichTraiNghiem.BatDauUtc, b.SoNguoi, b.DonGiaDuKien, b.TrangThai, b.GhiChu, b.TaoLucUtc,
+            b.TrangThai == "DA_THAM_GIA" && db.VwTraiNghiemCongKhais.Any(x => x.TraiNghiemId == e.TraiNghiemId) ? e.Slug : null);
 
     [HttpPut("{id:long}/trang-thai")]
     public async Task<IActionResult> Status(long id, BookingStatusInput input, CancellationToken ct)

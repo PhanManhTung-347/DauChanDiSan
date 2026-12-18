@@ -23,6 +23,41 @@ public sealed class ExperienceAdminController(DauChanDiSanDbContext db, SqlProce
         return Ok(await query.OrderByDescending(x => x.TraiNghiemId).Skip((trang - 1) * 30).Take(30).ToListAsync(ct));
     }
 
+    [HttpGet("trai-nghiem/{id:int}/xem-truoc")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Preview(int id, CancellationToken ct)
+    {
+        var experience = await db.TraiNghiems.AsNoTracking().Where(x => x.TraiNghiemId == id)
+            .Select(x => new { x.Ten, x.TrangThai, x.MoTa, x.DiaDiemTapTrung, x.ThoiLuongPhut, x.GiaMoiNguoi,
+                x.AnhBiaPath, x.VideoPath, tenDoiTac = x.DoiTac.Ten, doiTacHoatDong = x.DoiTac.HoatDong,
+                tenDiSan = x.DiSan.Ten, diSanCongKhai = db.VwDiSanCongKhais.Any(d => d.DiSanId == x.DiSanId) })
+            .SingleOrDefaultAsync(ct) ?? throw ApiFault.Missing("Không tìm thấy trải nghiệm.");
+        var media = await db.MediaTraiNghiems.AsNoTracking().Where(x => x.TraiNghiemId == id)
+            .OrderBy(x => x.ThuTu).Select(x => new { x.MediaId, x.AnhPath, x.VideoPath, x.ChuThich }).ToListAsync(ct);
+        var now = DateTime.UtcNow;
+        var slots = await db.LichTraiNghiems.AsNoTracking().Where(x => x.TraiNghiemId == id && x.KetThucUtc > now)
+            .OrderBy(x => x.BatDauUtc).ThenBy(x => x.LichTraiNghiemId).Take(10)
+            .Select(x => new { x.LichTraiNghiemId, x.BatDauUtc, x.KetThucUtc, x.SucChua, x.TrangThai }).ToListAsync(ct);
+        return Ok(new { traiNghiem = experience, media, lich = slots });
+    }
+
+    // Unlike public media, this read is admin-only and the upload must be attached to this experience or one of its reviews.
+    [HttpGet("trai-nghiem/{id:int}/xem-truoc/media")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> PreviewMedia(int id, [FromQuery, Required, StringLength(450)] string path,
+        [FromServices] Infrastructure.Storage.MediaStorage storage, CancellationToken ct)
+    {
+        const string exact = "Latin1_General_100_BIN2";
+        if (!path.StartsWith("users/", StringComparison.Ordinal) || !(
+            await db.TraiNghiems.AnyAsync(x => x.TraiNghiemId == id && (EF.Functions.Collate(x.AnhBiaPath!, exact) == path || EF.Functions.Collate(x.VideoPath!, exact) == path), ct) ||
+            await db.MediaTraiNghiems.AnyAsync(x => x.TraiNghiemId == id && (EF.Functions.Collate(x.AnhPath!, exact) == path || EF.Functions.Collate(x.VideoPath!, exact) == path), ct) ||
+            await db.DanhGiaTraiNghiems.AnyAsync(x => x.TraiNghiemId == id && (EF.Functions.Collate(x.AnhPath!, exact) == path || EF.Functions.Collate(x.VideoPath!, exact) == path), ct)))
+            throw ApiFault.Missing("Media không thuộc trải nghiệm này.");
+        var (content, type) = await storage.DownloadAsync(path, ct);
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(content, type, enableRangeProcessing: true);
+    }
+
     [HttpPut("trai-nghiem/{id:int}/cong-khai")]
     public async Task<IActionResult> Publish(int id, PublishInput input, CancellationToken ct)
     {
@@ -35,7 +70,8 @@ public sealed class ExperienceAdminController(DauChanDiSanDbContext db, SqlProce
     public async Task<IActionResult> ReviewQueue(int id, [Range(1, 5000)] int trang = 1, CancellationToken ct = default) =>
         Ok(await db.DanhGiaTraiNghiems.AsNoTracking().Where(x => x.TraiNghiemId == id)
             .OrderByDescending(x => x.TaoLucUtc).ThenBy(x => x.NguoiDungId).ToPageAsync(trang, 20,
-                x => new ReviewModerationDto(x.NguoiDungId, x.SoSao, x.NoiDung, x.CongKhai, x.TaoLucUtc), ct));
+                x => new { x.NguoiDungId, tenNguoiViet = x.YeuCauThamGium.NguoiDung.HoTen,
+                    x.SoSao, x.NoiDung, x.AnhPath, x.VideoPath, x.CongKhai, x.TaoLucUtc }, ct));
 
     [HttpPut("trai-nghiem/{id:int}/danh-gia/{accountId:int}/cong-khai")]
     public async Task<IActionResult> ModerateReview(int id, int accountId, PublishInput input, CancellationToken ct)

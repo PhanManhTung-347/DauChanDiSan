@@ -23,4 +23,4 @@ public sealed record SlotInput(DateTimeOffset BatDauUtc, DateTimeOffset KetThucU
 
 public sealed record BookingDto(long YeuCauId, int TraiNghiemId, string TenTraiNghiem,
     int LichTraiNghiemId, DateTime BatDauUtc, short SoNguoi, decimal? DonGiaDuKien, string TrangThai,
-    string? GhiChu, DateTime TaoLucUtc);
+    string? GhiChu, DateTime TaoLucUtc, string? SlugDanhGia);
