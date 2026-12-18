@@ -44,6 +44,15 @@ public static class BackendExtensions
         services.AddScoped<RecommendationService>();
         services.AddScoped<TripAssistantService>();
         services.AddScoped<LocalIntentService>();
+        services.AddScoped<AiCatalog>();
+        services.AddHttpClient<PythonAssistant>(client =>
+        {
+            client.BaseAddress = new Uri(config["LocalAI:ServiceUrl"] ?? "http://127.0.0.1:8191/");
+            client.Timeout = TimeSpan.FromSeconds(10);
+            client.MaxResponseContentBufferSize = 1024 * 1024;
+            if (config["LocalAI:InternalKey"] is { Length: > 0 } key)
+                client.DefaultRequestHeaders.Add("X-AI-Key", key);
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
 
         services.AddSingleton<FirebaseIdentity>();
         services.AddSingleton<IAccountProvisioner>(provider => provider.GetRequiredService<FirebaseIdentity>());

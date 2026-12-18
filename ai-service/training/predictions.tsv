@@ -1,0 +1,133 @@
+CauHoi	Nhan	prediction	confidence	afterRejection
+Những di tích tiêu biểu ở cố đô là gì?	TIM_DI_TICH	TIM_DI_TICH	0.42648821079591187	TIM_DI_TICH
+Kể tên di sản nổi tiếng tại Hà Nội	TIM_DI_TICH	TIM_DI_TICH	0.8220383719193891	TIM_DI_TICH
+Tôi muốn tìm các ngôi đền cổ ở Hội An	TIM_DI_TICH	TIM_DI_TICH	0.39017652325219726	UNKNOWN
+Địa điểm văn hóa nào đáng xem tại Huế?	TIM_DI_TICH	TIM_DI_TICH	0.5107893951343735	TIM_DI_TICH
+Sắp lịch đi Mỹ Sơn trong ngày giúp tôi	LAP_HANH_TRINH	LAP_HANH_TRINH	0.7539497294648335	LAP_HANH_TRINH
+Lập kế hoạch du lịch hai ngày ở Hà Nội	LAP_HANH_TRINH	LAP_HANH_TRINH	0.6026545624657673	LAP_HANH_TRINH
+Lên lịch ghé Hội An cho bốn người	LAP_HANH_TRINH	LAP_HANH_TRINH	0.29926070814941275	UNKNOWN
+Tạo hành trình cuối tuần tại Huế	LAP_HANH_TRINH	LAP_HANH_TRINH	0.25425849023781183	UNKNOWN
+Lập lịch tham quan Huế dưới 1,5 triệu đồng	LAP_THEO_NGAN_SACH	LAP_THEO_NGAN_SACH	0.7097952581027215	LAP_THEO_NGAN_SACH
+Ngân sách 600 nghìn mỗi người thì đi đâu?	LAP_THEO_NGAN_SACH	LAP_THEO_NGAN_SACH	0.9096407046511715	LAP_THEO_NGAN_SACH
+Xếp lịch Hà Nội theo mức chi tối đa 3 triệu	LAP_THEO_NGAN_SACH	LAP_THEO_NGAN_SACH	0.2863705896938226	UNKNOWN
+Cả nhóm có 2 triệu để ăn ở và tham quan	LAP_THEO_NGAN_SACH	LAP_THEO_NGAN_SACH	0.6193815540325548	LAP_THEO_NGAN_SACH
+Giữ ngày đầu và thay khách sạn ngày 2	SUA_HANH_TRINH	SUA_HANH_TRINH	0.8568702078745543	SUA_HANH_TRINH
+Bỏ bữa tối ngày ba trong lịch vừa rồi	SUA_HANH_TRINH	SUA_HANH_TRINH	0.8472985814923385	SUA_HANH_TRINH
+Dời điểm tham quan thứ hai sang buổi chiều	SUA_HANH_TRINH	SUA_HANH_TRINH	0.8739239925250664	SUA_HANH_TRINH
+Chỉnh hành trình cũ để thay nơi ăn tối	SUA_HANH_TRINH	SUA_HANH_TRINH	0.289964744750273	UNKNOWN
+Đến Tây Ninh thì ghé đâu để xem kiến trúc tôn giáo?	TIM_DI_TICH	HOI_VAN_HOA	0.1766505109778526	UNKNOWN
+Chỉ mình vài thắng cảnh xứ Thanh	TIM_DI_TICH	HOI_NHIEM_VU	0.18653858953615887	UNKNOWN
+Ở Bình Thuận còn tháp Chăm không bạn?	TIM_DI_TICH	HOI_GIO_GIA	0.2869799418066601	UNKNOWN
+Dẫn ông bà về thăm chiến trường xưa thì nên đến những nơi nào?	TIM_DI_TICH	LAP_HANH_TRINH	0.20172245547919396	UNKNOWN
+Xin tên một vài bảo tàng chuyên về chiến tranh ở miền Nam	TIM_DI_TICH	TIM_DI_TICH	0.22539201481696783	UNKNOWN
+Đình làng nổi tiếng nhất Bắc Bộ nằm ở đâu?	TIM_DI_TICH	TIM_DI_TICH	0.28309339874740214	UNKNOWN
+Di san duoc UNESCO cong nhan co o tinh nao vay	TIM_DI_TICH	HOI_VAN_HOA	0.4291031314492406	HOI_VAN_HOA
+Chỗ check in cổ kính ở Đà Lạt	TIM_DI_TICH	HOI_NHIEM_VU	0.43221816794143564	HOI_NHIEM_VU
+Cuối tuần rảnh từ trưa thứ bảy đến hết chủ nhật, bố trí đi chơi Cần Thơ cho đôi mình	LAP_HANH_TRINH	TIM_GAN_TOI	0.31933173068309995	UNKNOWN
+Nếu có năm ngày ở Quảng Bình thì mỗi ngày nên xem gì?	LAP_HANH_TRINH	LAP_HANH_TRINH	0.1904982166558401	UNKNOWN
+Chia đều tám chỗ này vào bốn buổi sáng được không	LAP_HANH_TRINH	TIM_LUU_TRU	0.28320538728466427	UNKNOWN
+Toi muon phuot 3N2D vung Tay Bac, goi y lich di	LAP_HANH_TRINH	LAP_HANH_TRINH	0.3287982825143233	UNKNOWN
+Lộ trình khám phá văn hóa Khmer dịp Tết	LAP_HANH_TRINH	HOI_VAN_HOA	0.19832540305766408	UNKNOWN
+Cùng mình thiết kế tour cho các bé ở Hà Nội nhé	LAP_HANH_TRINH	LAP_HANH_TRINH	0.5791016386806517	LAP_HANH_TRINH
+Một ngày đi Văn Miếu rồi bảo tàng thì sắp thế nào tiện đường?	LAP_HANH_TRINH	LAP_HANH_TRINH	0.22950257477122435	UNKNOWN
+Giúp tôi lên lịch trình tự túc ở Phan Thiết cho cả đại gia đình	LAP_HANH_TRINH	LAP_HANH_TRINH	0.5593686959842952	LAP_HANH_TRINH
+Bốn đứa gom được 2tr5, đi chơi đâu cho vừa túi tiền?	LAP_THEO_NGAN_SACH	TIM_LUU_TRU	0.18704867945351455	UNKNOWN
+Tối đa chi một triệu cho vé, ăn uống và lưu trú ở Pleiku, tư vấn hành trình	LAP_THEO_NGAN_SACH	LAP_HANH_TRINH	0.20560729462879312	UNKNOWN
+Mình muốn du lịch bụi ở Quy Nhơn với chi phí thấp nhất	LAP_THEO_NGAN_SACH	HUONG_DAN_WEB	0.17334670407478314	UNKNOWN
+Đi được mấy chỗ ở Nha Trang nếu chỉ còn 350k	LAP_THEO_NGAN_SACH	TIM_LUU_TRU	0.28613326027739844	UNKNOWN
+Một gia đình đi hai đêm sao cho chưa đến năm củ?	LAP_THEO_NGAN_SACH	TIM_DI_TICH	0.18462191072375292	UNKNOWN
+Ngan sach moi ban 700 ngan cho ca ngay, tu van giup	LAP_THEO_NGAN_SACH	LAP_THEO_NGAN_SACH	0.5138087464231419	LAP_THEO_NGAN_SACH
+Lên lịch cỡ 1.200.000 thôi nha	LAP_THEO_NGAN_SACH	LAP_THEO_NGAN_SACH	0.4011583941091986	UNKNOWN
+Làm giúp bảng dự toán cho chuyến dã ngoại ba người	LAP_THEO_NGAN_SACH	LAP_HANH_TRINH	0.2232269346855827	UNKNOWN
+Thôi khỏi ghé cầu nữa, tranh thủ đi ăn sớm đi	SUA_HANH_TRINH	SUA_HANH_TRINH	0.3686328313181352	UNKNOWN
+Có thể đảo lịch ngày cuối với ngày đầu không?	SUA_HANH_TRINH	LAP_THEO_NGAN_SACH	0.24859546464600737	UNKNOWN
+Chỗ ngủ nhìn đắt quá, kiếm phương án khác thay vào nhé	SUA_HANH_TRINH	TIM_LUU_TRU	0.2551641894031652	UNKNOWN
+Rut chuyen vua tao con 2 ngay ho minh	SUA_HANH_TRINH	SUA_HANH_TRINH	0.6933252888161263	SUA_HANH_TRINH
+Mình không ăn sáng ở quán đó nữa, chỉnh lại nhé	SUA_HANH_TRINH	SUA_HANH_TRINH	0.6263793848491251	SUA_HANH_TRINH
+Thêm một tiếng nghỉ trưa sau khi xem hiện vật	SUA_HANH_TRINH	TIM_AN_UONG	0.27041700803205176	UNKNOWN
+Không cần tối thứ sáu trong kế hoạch nữa	SUA_HANH_TRINH	SUA_HANH_TRINH	0.15417015874841214	UNKNOWN
+Chuyển các chỗ ngoài trời qua sáng sớm trong lịch cũ đi	SUA_HANH_TRINH	LAP_HANH_TRINH	0.39672559530355855	UNKNOWN
+Chuyện tình nào gắn liền với đồi thông hai mộ?	HOI_VAN_HOA	HUONG_DAN_WEB	0.2810426825231046	UNKNOWN
+Tại sao người Chăm lại thờ bò thần?	HOI_VAN_HOA	HOI_VAN_HOA	0.22690674131790287	UNKNOWN
+Ông tổ làng gốm tên là gì?	HOI_VAN_HOA	HOI_VAN_HOA	0.5497752529747509	HOI_VAN_HOA
+Mình muốn biết thêm về kiến trúc Pháp ở Hải Phòng	HOI_VAN_HOA	HOI_VAN_HOA	0.33984121210301627	UNKNOWN
+Thanh nha Ho ton tai bao lau roi	HOI_VAN_HOA	HOI_GIO_GIA	0.2792934727683304	UNKNOWN
+Ai có công dựng chùa Trấn Quốc đầu tiên?	HOI_VAN_HOA	HOI_VAN_HOA	0.2709695550037549	UNKNOWN
+Biểu tượng hoa sen ở đây có ý nghĩa gì thế bạn	HOI_VAN_HOA	HOI_VAN_HOA	0.34151517105738555	UNKNOWN
+Năm nào Nhã nhạc được ghi danh?	HOI_VAN_HOA	HOI_NHIEM_VU	0.21644113327990716	UNKNOWN
+Cổng đền có mở suốt trưa không?	HOI_GIO_GIA	HOI_GIO_GIA	0.5319743382361722	HOI_GIO_GIA
+Người cao tuổi tham quan có phải trả đủ tiền như người lớn không?	HOI_GIO_GIA	HOI_GIO_GIA	0.24542581409031516	UNKNOWN
+Tối mồng ba Tết khu phố còn tiếp khách chứ?	HOI_GIO_GIA	TIM_LUU_TRU	0.3263347218797565	UNKNOWN
+Phi vao xem bao vat quoc gia	HOI_GIO_GIA	HOI_GIO_GIA	0.8369436610092388	HOI_GIO_GIA
+Đi thuyền ở Tràng An giá đó tính theo lượt hay theo người?	HOI_GIO_GIA	TIM_TRAI_NGHIEM	0.23870304429602876	UNKNOWN
+Bao giờ là giờ đón đoàn cuối cùng ở Dinh Độc Lập?	HOI_GIO_GIA	HOI_GIO_GIA	0.44689162941440363	HOI_GIO_GIA
+Xin bảng vé lẻ và vé gộp các điểm	HOI_GIO_GIA	HOI_GIO_GIA	0.29262041337364214	UNKNOWN
+Thứ hai tới bảo tàng có làm việc không ạ	HOI_GIO_GIA	HOI_GIO_GIA	0.373029499390364	UNKNOWN
+Lớp hướng dẫn gói bánh tét ở đâu vậy	TIM_TRAI_NGHIEM	TIM_TRAI_NGHIEM	0.4805765633129132	TIM_TRAI_NGHIEM
+Đoàn mình muốn nghe hát xoan trực tiếp	TIM_TRAI_NGHIEM	TIM_TRAI_NGHIEM	0.39701754939366224	UNKNOWN
+Có chương trình khám phá rừng ngập mặn cho học sinh chứ?	TIM_TRAI_NGHIEM	TIM_TRAI_NGHIEM	0.392809368363875	UNKNOWN
+Tìm hoạt động cùng bà con bản địa ở bản Lác	TIM_TRAI_NGHIEM	TIM_TRAI_NGHIEM	0.718483387391789	TIM_TRAI_NGHIEM
+Toi muon thu lam nong dan mot ngay	TIM_TRAI_NGHIEM	TIM_TRAI_NGHIEM	0.5209756286493409	TIM_TRAI_NGHIEM
+Xem nghệ nhân khắc tranh đông hồ được không?	TIM_TRAI_NGHIEM	TIM_TRAI_NGHIEM	0.47528663332688886	TIM_TRAI_NGHIEM
+Gợi ý trải nghiệm sông nước cho buổi chiều	TIM_TRAI_NGHIEM	TIM_TRAI_NGHIEM	0.8842780308062256	TIM_TRAI_NGHIEM
+Tôi cần tour thuyết minh ban đêm ở nhà tù Hỏa Lò	TIM_TRAI_NGHIEM	TIM_TRAI_NGHIEM	0.4286758425149913	TIM_TRAI_NGHIEM
+Muốn nếm bánh căn Ninh Thuận thì đi đâu?	TIM_AN_UONG	TIM_AN_UONG	0.319796504815205	UNKNOWN
+Nhà hàng nào phục vụ được đoàn 30 khách ở Sa Pa?	TIM_AN_UONG	TIM_AN_UONG	0.7250053771953208	TIM_AN_UONG
+Đi tham quan xong uống nước mía ở chỗ nào mát mẻ bạn ơi	TIM_AN_UONG	TIM_AN_UONG	0.39051017547493044	UNKNOWN
+Cho minh xin dia chi ban lau mam	TIM_AN_UONG	TIM_AN_UONG	0.3413913970933463	UNKNOWN
+Gần ga có cơm bình dân không?	TIM_AN_UONG	TIM_GAN_TOI	0.23633581217428537	UNKNOWN
+Có quán chay nào ngon ngoài phố đi bộ?	TIM_AN_UONG	TIM_AN_UONG	0.7833971040224791	TIM_AN_UONG
+Tìm nơi dùng bữa trước khi vào thành	TIM_AN_UONG	TIM_AN_UONG	0.19436890517217018	UNKNOWN
+List địa điểm ăn vặt quanh trường Quốc Học	TIM_AN_UONG	TIM_AN_UONG	0.5032565434552956	TIM_AN_UONG
+Chỗ nào có giường tầng cho tụi mình ngủ chung một phòng?	TIM_LUU_TRU	TIM_LUU_TRU	0.5447697231265041	TIM_LUU_TRU
+Mình cần thuê villa gần biển đêm thứ tư	TIM_LUU_TRU	TIM_LUU_TRU	0.31003182532991275	UNKNOWN
+Gợi ý nơi ở có bể bơi ở Đà Lạt	TIM_LUU_TRU	TIM_AN_UONG	0.19474800563276806	UNKNOWN
+Ngu qua dem o dau khi tham Ban Gioc	TIM_LUU_TRU	TIM_LUU_TRU	0.48140448432871685	TIM_LUU_TRU
+Có khách sạn cho mang thú cưng theo không	TIM_LUU_TRU	TIM_LUU_TRU	0.5484589101643073	TIM_LUU_TRU
+Hai mẹ con ở nhà dân có tiện không, tìm vài địa chỉ với	TIM_LUU_TRU	TIM_TRAI_NGHIEM	0.19100420301923668	UNKNOWN
+Chọn giúp một homestay giá tầm trung ở trong phố	TIM_LUU_TRU	TIM_LUU_TRU	0.5086573868348688	TIM_LUU_TRU
+Dịch vụ lưu trú cho đoàn đi công tác	TIM_LUU_TRU	TIM_LUU_TRU	0.35457786654336876	UNKNOWN
+Đứng ngay đây rồi thì đi bộ vài bước đến được đâu?	TIM_GAN_TOI	TIM_GAN_TOI	0.29831281053038433	UNKNOWN
+Dùng tọa độ máy để tìm điểm check in kế bên	TIM_GAN_TOI	HOI_NHIEM_VU	0.7357693663479526	HOI_NHIEM_VU
+Hiện tôi đang ở đâu thì gần di sản nào nhất?	TIM_GAN_TOI	TIM_GAN_TOI	0.79227988298891	TIM_GAN_TOI
+Co gi xem trong pham vi 800m tu cho minh	TIM_GAN_TOI	TIM_GAN_TOI	0.5500900140688432	TIM_GAN_TOI
+Muốn tham quan mà ngại đi xa chỗ đang đứng	TIM_GAN_TOI	TIM_GAN_TOI	0.5326049146650121	TIM_GAN_TOI
+Lấy GPS xem mình gần đền nào nhé	TIM_GAN_TOI	TIM_GAN_TOI	0.7815181342616289	TIM_GAN_TOI
+Từ đây đến tháp mất bao nhiêu cây số?	TIM_GAN_TOI	HOI_GIO_GIA	0.3861950182063065	UNKNOWN
+Gợi ý quanh vị trí của mình với	TIM_GAN_TOI	TIM_GAN_TOI	0.863602799360775	TIM_GAN_TOI
+Mất bao nhiêu điểm để đổi lấy quà lưu niệm?	HOI_NHIEM_VU	HOI_NHIEM_VU	0.52845132588027	HOI_NHIEM_VU
+Sao mình đã đi hết các trạm mà chưa được công nhận hoàn thành?	HOI_NHIEM_VU	HOI_NHIEM_VU	0.39201006224161367	UNKNOWN
+Nhận thử thách bảo vệ di sản ở đâu	HOI_NHIEM_VU	HOI_NHIEM_VU	0.6761217049111136	HOI_NHIEM_VU
+Huy hieu dau tien can dieu kien gi	HOI_NHIEM_VU	HOI_VAN_HOA	0.3403747705229894	UNKNOWN
+Mở khóa phần thưởng sau mỗi lượt ghé thăm thế nào	HOI_NHIEM_VU	HOI_NHIEM_VU	0.4808350103045297	HOI_NHIEM_VU
+Chỉ mình cách xác nhận là đã tới di tích	HOI_NHIEM_VU	HOI_NHIEM_VU	0.36745308411796196	UNKNOWN
+Muốn cày thêm điểm qua các chuyến đi	HOI_NHIEM_VU	SUA_HANH_TRINH	0.38343186286342273	UNKNOWN
+Cho mình xem nhiệm vụ theo nhóm	HOI_NHIEM_VU	HOI_NHIEM_VU	0.7909859557824351	HOI_NHIEM_VU
+Làm sao bỏ một nơi khỏi mục yêu thích của mình?	HUONG_DAN_WEB	HUONG_DAN_WEB	0.6284904540392517	HUONG_DAN_WEB
+Chỗ sửa tên hiển thị ở đâu nhỉ	HUONG_DAN_WEB	HOI_VAN_HOA	0.13303632648978655	UNKNOWN
+Muốn gửi lại đánh giá vừa viết trên trang này	HUONG_DAN_WEB	HUONG_DAN_WEB	0.5841517881902668	HUONG_DAN_WEB
+Tui quen mat khau phai lam sao	HUONG_DAN_WEB	HUONG_DAN_WEB	0.479981231826857	HUONG_DAN_WEB
+Vào đâu xem lịch sử tương tác với trợ lý?	HUONG_DAN_WEB	HUONG_DAN_WEB	0.6582074931420306	HUONG_DAN_WEB
+Tôi bấm lưu hành trình rồi, tìm lại bằng cách nào?	HUONG_DAN_WEB	HUONG_DAN_WEB	0.527552828540396	HUONG_DAN_WEB
+Đăng hình mình chụp lên cộng đồng có cần duyệt không	HUONG_DAN_WEB	TIM_TRAI_NGHIEM	0.2941306474645463	UNKNOWN
+Hướng dẫn đổi ngày trong đơn đặt chỗ	HUONG_DAN_WEB	HUONG_DAN_WEB	0.23706003367018347	UNKNOWN
+Chứng khoán hôm nay tăng hay giảm?	UNKNOWN	HOI_VAN_HOA	0.14378599476109685	UNKNOWN
+Có cách nào chơi game không giật không	UNKNOWN	TIM_GAN_TOI	0.594406378340898	TIM_GAN_TOI
+Lập kế hoạch học toán lớp 12 cho tôi	UNKNOWN	TIM_TRAI_NGHIEM	0.23862193063355142	UNKNOWN
+Chi phí khám bệnh ở Huế	UNKNOWN	LAP_THEO_NGAN_SACH	0.240575383980242	UNKNOWN
+Làm sao để tôi giảm cân trong hai tuần	UNKNOWN	HUONG_DAN_WEB	0.3039844578706171	UNKNOWN
+lich thi dau bong da hom nay	UNKNOWN	LAP_HANH_TRINH	0.27542000353818974	UNKNOWN
+Du bao thoi tiet Ha Noi ngay mai	UNKNOWN	LAP_HANH_TRINH	0.27233830293122996	UNKNOWN
+Tôi tìm việc ở Hội An lương 6 triệu	UNKNOWN	LAP_THEO_NGAN_SACH	0.16750336879496547	UNKNOWN
+Quán quân giải cờ vua năm ngoái là ai?	UNKNOWN	HOI_VAN_HOA	0.5993774964522537	HOI_VAN_HOA
+Điện thoại bị hết pin	UNKNOWN	HOI_VAN_HOA	0.21374700116005874	UNKNOWN
+Sáng tác truyện cười ngắn về nhà sư	UNKNOWN	HOI_VAN_HOA	0.3325801150542278	UNKNOWN
+Xem tử vi năm nay	UNKNOWN	HOI_VAN_HOA	0.31288779442127157	UNKNOWN
+Mua vé số ở đâu?	UNKNOWN	HOI_GIO_GIA	0.33316195503298834	UNKNOWN
+Viết đoạn mã tính giá trị trung bình cộng	UNKNOWN	HOI_VAN_HOA	0.21650581501427824	UNKNOWN
+Thay đổi mật khẩu wifi nhà mình thế nào	UNKNOWN	HUONG_DAN_WEB	0.24894296389149273	UNKNOWN
+Có bao nhiêu ngôi sao trên trời?	UNKNOWN	HOI_GIO_GIA	0.27285673653884557	UNKNOWN
+Tư vấn mua bảo hiểm cho hai người	UNKNOWN	TIM_AN_UONG	0.16278342754485925	UNKNOWN
+Cho tôi thuê căn hộ dài hạn	UNKNOWN	TIM_LUU_TRU	0.6130815071063476	TIM_LUU_TRU
+Tỷ giá đô la hôm nay	UNKNOWN	HOI_VAN_HOA	0.2588951596808072	UNKNOWN
+Ok cảm ơn bạn	UNKNOWN	TIM_AN_UONG	0.2624422127419602	UNKNOWN

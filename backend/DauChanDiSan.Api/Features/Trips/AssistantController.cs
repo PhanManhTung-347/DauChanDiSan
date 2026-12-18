@@ -8,7 +8,7 @@ namespace DauChanDiSan.Api.Features.Trips;
 
 [ApiController, Route("api/ai/hoi-thoai"), Authorize(Policy = Roles.Account)]
 public sealed class AssistantController(ConversationRepository conversations, TripAssistantService assistant,
-    CurrentUser user, LocalIntentService localIntent) : ControllerBase
+    CurrentUser user, LocalIntentService localIntent, PythonAssistant python) : ControllerBase
 {
     [HttpGet]
     public Task<List<ConversationDto>> List(CancellationToken ct) => conversations.ListAsync(user.Id, ct);
@@ -34,24 +34,25 @@ public sealed class AssistantController(ConversationRepository conversations, Tr
 
     [HttpPost("{id:long}/tin-nhan")]
     public Task<AssistantResponse> Ask(long id, AskInput input, CancellationToken ct) =>
-        assistant.AskAsync(user.Id, id, input, ct);
+        python.Enabled ? python.AskAsync(user.Id,id,input,ct) : assistant.AskAsync(user.Id, id, input, ct);
 
     [HttpPost("/api/ai/y-dinh")]
     public async Task<IActionResult> Intent(AskInput input, CancellationToken ct)
     {
         var question = input.CauHoi.Trim();
         if (question.Length == 0) throw ApiFault.Invalid("Bạn hãy nhập câu hỏi.");
-        return Ok(new { yDinh = await localIntent.PredictAsync(question, ct) });
+        return Ok(new { yDinh = python.Enabled ? await python.Intent(input,ct) : await localIntent.PredictAsync(question, ct) });
     }
 }
 
 [ApiController, Route("api/ai/trang-thai")]
-public sealed class AssistantStatusController(LocalIntentService localIntent) : ControllerBase
+public sealed class AssistantStatusController(LocalIntentService localIntent, PythonAssistant python) : ControllerBase
 {
     [HttpGet]
-    public IActionResult Get() => Ok(new
+    public async Task<IActionResult> Get(CancellationToken ct)
     {
-        daCauHinh = localIntent.IsConfigured,
-        cheDo = "LOCAL"
-    });
+        if (!python.Enabled) return Ok(new { daCauHinh=localIntent.IsConfigured, cheDo="LOCAL" });
+        var model = await python.Model(ct);
+        return Ok(new { daCauHinh=model!=null, cheDo="PYTHON", moHinh=model });
+    }
 }

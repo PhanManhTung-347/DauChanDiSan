@@ -1,0 +1,1 @@
+import{v as e}from"./index-DQq18jkX.js";import t from"./AssistantChat-BxWOoywW.js";import{t as n}from"./jsx-runtime-DQMJ6S68.js";var r=n();function i(){let{profile:n}=e();return n&&(0,r.jsx)(t,{profile:n},n.nguoiDungId)}export{i as default};

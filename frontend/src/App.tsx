@@ -47,6 +47,7 @@ const DirectoryAdmin = lazy(() => import('./features/accounts/Operations').then(
 const MissionStudio = lazy(() => import('./features/accounts/MissionStudio').then(m => ({ default: m.MissionStudio })))
 const AdminContent = lazy(() => import('./features/accounts/AdminContent').then(m => ({ default: m.AdminContent })))
 const AdminCatalog = lazy(() => import('./features/accounts/AdminCatalog').then(m => ({ default: m.AdminCatalog })))
+const AdminAi = lazy(() => import('./features/accounts/AdminAi').then(m => ({ default: m.AdminAi })))
 const LoginPage = lazy(() => import('./features/accounts/LoginPage').then(m => ({ default: m.LoginPage })))
 const ProfilePage = lazy(() => import('./features/accounts/PassportPages').then(m => ({ default: m.ProfilePage })))
 const LeaderboardPage = lazy(() => import('./features/accounts/LeaderboardPage').then(m => ({ default: m.LeaderboardPage })))
@@ -374,6 +375,7 @@ export default function App() {
               <Route path="nhiem-vu" element={<MissionStudio />} />
               <Route path="noi-dung" element={<AdminContent />} />
               <Route path="danh-muc" element={<AdminCatalog />} />
+              <Route path="ai" element={<AdminAi />} />
               <Route path="doi-tac" element={<PartnerApprovalPage />} />
             </Route>
 

@@ -21,7 +21,9 @@ public sealed record TripEditInput([Required, StringLength(160)] string TieuDe,
 public sealed record ConversationInput([Required, StringLength(160)] string TieuDe);
 public sealed record ConversationArchive(bool DaLuuTru);
 public sealed record AskInput([Required, StringLength(2500)] string CauHoi, int? TinhThanhId, int? DiSanId,
-    [StringLength(100)] string? TuKhoa, [Range(1, 14)] int SoNgay = 1, DateOnly? NgayKhoiHanh = null);
+    [StringLength(100)] string? TuKhoa, [Range(1, 14)] int? SoNgay = null, DateOnly? NgayKhoiHanh = null,
+    Guid? MaYeuCau = null, [Range(0, long.MaxValue)] long? TinNhanTruocId = null, bool CaNhanHoa = false,
+    [Range(-90d, 90d)] double? ViDo = null, [Range(-180d, 180d)] double? KinhDo = null);
 public sealed record GeminiCitation(string Loai, int Id);
 public sealed record GeminiReply(string TraLoi, List<GeminiCitation> Nguon, List<TripPoint> Diem);
 public sealed record GeminiResult(GeminiReply Reply, string Model, int? InputTokens, int? OutputTokens);

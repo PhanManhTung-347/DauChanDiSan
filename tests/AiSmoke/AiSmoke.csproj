@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPublishable>false</IsPublishable>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../backend/DauChanDiSan.Api/DauChanDiSan.Api.csproj" /></ItemGroup>
+</Project>
