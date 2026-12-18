@@ -183,6 +183,8 @@
     padding: 4px 7px;
 }
 
+.dcds-chat-compose input[type="date"] { width: auto; max-width: 100%; }
+
 .dcds-chat-compose>div {
     display: flex;
     align-items: flex-end;
