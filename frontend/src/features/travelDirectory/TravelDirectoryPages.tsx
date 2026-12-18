@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, BedDouble, MapPin, Utensils } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BedDouble, Compass, MapPin, Utensils } from 'lucide-react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { qs } from '../../shared/api'
 import { useResource } from '../../shared/hooks'
 import { Empty, LoadState, PageTitle } from '../../shared/ui'
+import { FavoriteButton } from '../favorites/FavoriteButton'
+import { favoriteKindFromService } from '../favorites/favoriteTypes'
 import './travel-directory.css'
 
 const root = '/luu-tru-an-uong'
@@ -50,12 +52,17 @@ function PriceSummary({ place }: { place: Place }) {
 }
 
 function PlaceCard({ place, listSearch }: { place: Place; listSearch: string }) {
-  return <article className="td-card">
+  return <article className="td-card" data-reveal>
+    <FavoriteButton
+      loai={favoriteKindFromService(place.loai)}
+      id={place.dichVuId}
+      label={place.ten}
+      className="fav-heart-overlay"
+    />
     <Link to={root + '/' + encodeURIComponent(place.slug)} state={{ listSearch }}
       className="td-card-link" aria-label={'Xem chi tiết ' + place.ten}>
       <div className="td-cover">
         <DirectoryPhoto path={place.anhBia} name={place.ten} food={place.loai === 'QUAN_AN'} />
-        {place.laDuLieuDemo && <span className="td-demo">DỮ LIỆU MẪU</span>}
       </div>
       <div className="td-card-body">
         <small className="td-kind">{labels[place.loai] ?? place.loai}</small>
@@ -81,6 +88,8 @@ export function TravelDirectoryPage() {
   const trang = Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= 5000 ? rawPage : 1
   const areaData = useResource<Area[]>(root + '/bo-loc')
   const data = useResource<Directory>(root + qs({ loai, tinhThanhId, khuVuc, q, giaToiDa, sapXep, trang }))
+  const covers = data.data?.muc.filter(place => place.anhBia)
+  const featured = covers?.find(place => place.slug === (loai === 'QUAN_AN' ? 'demo-da-nang-quan-an-01' : 'demo-hoi-an-homestay-01')) ?? covers?.[0]
   const [cityDraft, setCityDraft] = useState<{ applied: string; value: string }>()
   const [formVersion, setFormVersion] = useState(0)
   const activeCity = cityDraft?.applied === tinhThanhId ? cityDraft.value : tinhThanhId
@@ -105,14 +114,28 @@ export function TravelDirectoryPage() {
   }
 
   return <div className="travel-directory">
-    <PageTitle eyebrow="DANH BẠ DU LỊCH" title="Lưu trú & Ăn uống"
-      text="Tìm chỗ ở và quán ăn gần điểm muốn đến. Xem ảnh, giá tham khảo, menu và vị trí." />
-    <div className="td-tabs" aria-label="Nhóm dịch vụ">
-      {[['', 'Tất cả'], ['LUU_TRU', 'Lưu trú'], ['QUAN_AN', 'Quán ăn']].map(([value, title]) =>
-        <button type="button" key={title}
-          aria-pressed={loai === value || (value === 'LUU_TRU' && ['KHACH_SAN', 'HOMESTAY'].includes(loai))}
-          onClick={() => updateKind(value)}>{title}</button>)}
-    </div>
+    <header className="td-hero">
+      <div className="td-hero-copy">
+        <p className="td-kicker"><Compass size={17} aria-hidden /> DANH BẠ DU LỊCH</p>
+        <h1>Lưu trú &amp; Ăn uống</h1>
+        <p>Tìm nơi nghỉ chân và quán ăn gần điểm đến. Xem thực đơn, vị trí và giá tham khảo.</p>
+        <div className="td-tabs" role="group" aria-label="Nhóm dịch vụ">
+          {[['', 'Tất cả'], ['LUU_TRU', 'Lưu trú'], ['QUAN_AN', 'Quán ăn']].map(([value, title]) =>
+            <button type="button" key={title}
+              aria-pressed={loai === value || (value === 'LUU_TRU' && ['KHACH_SAN', 'HOMESTAY'].includes(loai))}
+              onClick={() => updateKind(value)}>{title}</button>)}
+        </div>
+      </div>
+      {featured ? <Link key={featured.dichVuId} className="td-hero-photo" state={{ listSearch: search }}
+        to={root + '/' + encodeURIComponent(featured.slug)} aria-label={'Xem gợi ý: ' + featured.ten}>
+        <DirectoryPhoto path={featured.anhBia} name={featured.ten} food={featured.loai === 'QUAN_AN'} eager />
+        <div className="td-hero-caption">
+          <div><small><MapPin size={14} aria-hidden /> {featured.khuVuc || featured.tinhThanh} · {labels[featured.loai]}</small>
+            <h2>{featured.ten}</h2></div>
+          <ArrowRight size={21} aria-hidden />
+        </div>
+      </Link> : <div className="td-hero-photo td-hero-fallback" aria-hidden />}
+    </header>
 
     <form className="surface td-filters" key={params.toString() + ':' + formVersion} onSubmit={event => {
       event.preventDefault()
@@ -217,7 +240,7 @@ export function TravelDirectoryDetailPage() {
     {place && detail && <>
       <PageTitle eyebrow={labels[place.loai] ?? place.loai} title={place.ten}
         text={[place.khuVuc, place.tinhThanh].filter(Boolean).join(' · ')} />
-      {place.laDuLieuDemo && <p className="td-demo-note">Dữ liệu mẫu. Ảnh và giá chỉ dùng để minh họa.</p>}
+      {place.laDuLieuDemo && <p className="td-demo-note">Hình ảnh, vị trí và giá chỉ mang tính tham khảo.</p>}
       <div className="td-detail-grid">
         <div className="td-detail-cover">
           <DirectoryPhoto path={place.anhBia} name={place.ten} food={food} eager />
@@ -232,7 +255,15 @@ export function TravelDirectoryDetailPage() {
           </> : <p className="td-muted">Chưa có tọa độ bản đồ.</p>}
           {!food && place.sucChuaPhong != null && <p>Sức chứa tham khảo: {place.sucChuaPhong} người/phòng.</p>}
           <p><PriceSummary place={place} /></p>
-          <Link className="button primary" to={'/hanh-trinh?dichVuId=' + place.dichVuId}>Thêm vào hành trình</Link>
+          <div className="td-detail-actions">
+            <Link className="button primary" to={'/hanh-trinh?dichVuId=' + place.dichVuId}>Thêm vào hành trình</Link>
+            <FavoriteButton
+              loai={favoriteKindFromService(place.loai)}
+              id={place.dichVuId}
+              label={place.ten}
+              variant="pill"
+            />
+          </div>
         </section>
       </div>
 

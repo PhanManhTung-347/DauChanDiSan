@@ -12,22 +12,32 @@ namespace DauChanDiSan.Api.Features.Discovery.Repositories;
 
 public sealed class ContributionRepository(DauChanDiSanDbContext db)
 {
-    public Task<List<ContributionCount>> CountsAsync(CancellationToken ct) => db.DongGopDiSans.AsNoTracking()
-        .GroupBy(x => x.TrangThai).Select(g => new ContributionCount(g.Key, g.Count())).ToListAsync(ct);
+    public Task<List<ContributionCount>> CountsAsync(CancellationToken ct) => CountsAsync(null, ct);
 
-    public Task<PageResult<ContributionDto>> ListAsync(int? ownerId, string? status, int page, CancellationToken ct)
+    public Task<List<ContributionCount>> CountsAsync(int? ownerId, CancellationToken ct)
+    {
+        var rows = db.DongGopDiSans.AsNoTracking();
+        if (ownerId is not null) rows = rows.Where(x => x.NguoiDungId == ownerId);
+        return rows.GroupBy(x => x.TrangThai).Select(g => new ContributionCount(g.Key, g.Count())).ToListAsync(ct);
+    }
+
+    private System.Linq.Expressions.Expression<Func<DongGopDiSan, ContributionDto>> Projection =>
+        ContributionDto.Projection(db.VwDiSanCongKhais, db.TinhThanhs, db.LoaiDiSans, db.NguoiDungs, db.TuLieuDiSans, db.MediaDiSans);
+
+    public async Task<PageResult<ContributionDto>> ListAsync(int? ownerId, string? status, int page, CancellationToken ct)
     {
         var rows = db.DongGopDiSans.AsNoTracking();
         if (ownerId is not null) rows = rows.Where(row => row.NguoiDungId == ownerId);
         if (status is not null) rows = rows.Where(row => row.TrangThai == status);
-        return rows.OrderByDescending(row => row.DongGopId).ToPageAsync(page, 20, ContributionDto.Projection(db.VwDiSanCongKhais), ct);
+        var result = await rows.OrderByDescending(row => row.DongGopId).ToPageAsync(page, 20, Projection, ct);
+        return result with { Muc = result.Muc.Select(x => x.ForDisplay()).ToArray() };
     }
 
     public async Task<ContributionDto> FindAsync(long id, int? ownerId, CancellationToken ct) =>
-        await db.DongGopDiSans.AsNoTracking()
+        (await db.DongGopDiSans.AsNoTracking()
             .Where(row => row.DongGopId == id && (ownerId == null || row.NguoiDungId == ownerId))
-            .Select(ContributionDto.Projection(db.VwDiSanCongKhais)).SingleOrDefaultAsync(ct)
-        ?? throw ApiFault.Missing("Không tìm thấy đóng góp.");
+            .Select(Projection).SingleOrDefaultAsync(ct)
+        ?? throw ApiFault.Missing("Không tìm thấy đóng góp.")).ForDisplay();
 
     public async Task<(ContributionDto Row, bool Created)> SubmitAsync(int ownerId, ContributionInput input, CancellationToken ct)
     {
@@ -110,11 +120,17 @@ public sealed class ContributionRepository(DauChanDiSanDbContext db)
         {
             if (slug is not null) throw ApiFault.Invalid("Bổ sung dùng trang di sản đang có, hãy bỏ trống slug.");
             await EnsurePublicHeritageAsync(existingId, ct);
+            if (await db.DongGopDiSans.AnyAsync(x => x.DiSanId == existingId && x.TrangThai == "DA_DUYET"
+                && x.TieuDe == row.TieuDe && x.NoiDung == row.NoiDung && x.UrlNguon == row.UrlNguon && x.AnhPath == row.AnhPath, ct))
+                throw new ApiFault(409, "Tư liệu này đã được duyệt cho cùng di sản. Hãy đối chiếu trước khi từ chối bài trùng.");
             heritageId = existingId;
         }
         else
         {
-            if (string.IsNullOrWhiteSpace(slug)) throw ApiFault.Invalid("Cần slug khi duyệt di sản mới.");
+            if (string.IsNullOrWhiteSpace(slug) || slug is "gan" or "danh-muc")
+                throw ApiFault.Invalid("Chọn đường dẫn khác cho di sản. Đường dẫn gan và danh-muc dành riêng cho hệ thống.");
+            if (await db.DiSans.AnyAsync(d => d.Slug == slug, ct))
+                throw new ApiFault(409, "Đường dẫn đã được sử dụng. Hãy nhập đường dẫn khác.");
             await ValidateNewHeritageAsync(row, ct);
             var heritage = new DiSan
             {
@@ -130,22 +146,24 @@ public sealed class ContributionRepository(DauChanDiSanDbContext db)
 
         if (row.DiSanId is not null || row.UrlNguon is not null)
         {
+            var (title, body) = ContributionDto.PublicationText(row.TieuDe, row.NoiDung, row.AnhPath);
             var source = new TuLieuDiSan
             {
-                DiSanId = heritageId, TieuDe = row.DiSanId is null ? "Nguồn tham khảo từ cộng đồng" : row.TieuDe,
-                TrichYeu = row.DiSanId is null ? "Nguồn được gửi kèm khi đề xuất di sản." : row.NoiDung,
+                DiSanId = heritageId, TieuDe = row.DiSanId is null ? "Nguồn tham khảo từ cộng đồng" : title,
+                TrichYeu = row.DiSanId is null ? "Nguồn được gửi kèm khi đề xuất di sản." : body,
                 Nguon = "Đóng góp cộng đồng", UrlNguon = row.UrlNguon,
                 NguoiDuyetId = adminId, DuyetLucUtc = now, CongKhai = true
             };
             db.TuLieuDiSans.Add(source);
-            if (row.DiSanId is not null && row.AnhPath is not null)
+            if (row.DiSanId is not null && row.AnhPath is not null
+                && !await db.MediaDiSans.AnyAsync(m => m.DiSanId == heritageId && m.AnhPath == row.AnhPath, ct))
             {
                 var last = await db.MediaDiSans.Where(x => x.DiSanId == heritageId)
                     .MaxAsync(x => (short?)x.ThuTu, ct) ?? 0;
                 if (last == short.MaxValue) throw new ApiFault(409, "Album của di sản đã đầy.");
                 db.MediaDiSans.Add(new MediaDiSan
                 {
-                    DiSanId = heritageId, AnhPath = row.AnhPath, ChuThich = row.TieuDe, ThuTu = (short)(last + 1)
+                    DiSanId = heritageId, AnhPath = row.AnhPath, ChuThich = title, ThuTu = (short)(last + 1)
                 });
             }
             await db.SaveChangesAsync(ct);

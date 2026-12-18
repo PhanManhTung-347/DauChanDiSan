@@ -1,224 +1,339 @@
-import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Camera, CirclePlus, LocateFixed, ScrollText } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ArrowDown, ArrowUpRight, BookOpenCheck, Check, Compass, Feather, Image, MapPin, RefreshCw, ScrollText, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, ApiError, qs, upload } from '../../shared/api'
-import type { Catalog, Contribution, Heritage, HeritageDetail, Page } from '../../shared/types'
-import { Cover, Empty, Feedback, LoadState, PageTitle, ProtectedPhoto, Status } from '../../shared/ui'
+import { api, ApiError, qs } from '../../shared/api'
+import type { HeritageDetail, Page } from '../../shared/types'
+import { Cover, Empty, Feedback, LoadState, ProtectedPhoto, Status } from '../../shared/ui'
 import { useAction, useResource } from '../../shared/hooks'
 import { vnDate } from '../../shared/format'
 import { useSession } from '../accounts/session'
-import { position } from '../checkins/position'
-import { contributionStatuses } from './contributionStatus'
+import { contributionCountsPath, contributionStatuses, type ContributionCount } from './contributionStatus'
+import './moderation.css'
+import { createInitialDraft, draftFromRejected } from './contributionModel'
+import type { ContributionDraft, ContributionStep, EnrichedContribution } from './contributionModel'
+import { ContributionWizard } from './ContributionWizard'
+import { ContributionHistory, PublicationLinks } from './ContributionHistory'
+import './contributions.css'
 
 const moderationPath = '/quan-tri/dong-gop-di-san'
 const placePath = (slug: string) => '/di-san/' + encodeURIComponent(slug)
-const typeLabel = (row: Contribution) => row.loai === 'DI_SAN_MOI' ? 'Di sản mới' : 'Tư liệu bổ sung'
-
-function PublicationLinks({ row }: { row: Contribution }) {
-  if (row.trangThai !== 'DA_DUYET' || !row.diSanCongKhaiId) return null
-  if (!row.slugDiSan) return <p>Hồ sơ di sản hiện không còn công khai.</p>
-  const path = placePath(row.slugDiSan)
-  return <div className="inline">{row.loai === 'DI_SAN_MOI' ? <Link className="text-link" to={path}>Mở hồ sơ di sản</Link> : <>
-    <Link className="text-link" to={path + '#tu-lieu'}>Mở mục tư liệu</Link>
-    {row.anhPath && <Link className="text-link" to={path + '#thu-vien'}>Mở thư viện ảnh</Link>}
-  </>}</div>
-}
-
-function LocalPreview({ file }: { file: File }) {
-  const preview = useRef<HTMLImageElement>(null)
-  useEffect(() => {
-    const url = URL.createObjectURL(file)
-    if (preview.current) preview.current.src = url
-    return () => URL.revokeObjectURL(url)
-  }, [file])
-  return <figure><figcaption>Ảnh đã chọn: {file.name}</figcaption>
-    <img ref={preview} className="review-photo" alt="Ảnh tư liệu chuẩn bị gửi" /></figure>
-}
+const typeLabel = (row: EnrichedContribution) => row.loai === 'DI_SAN_MOI' ? 'Di sản mới' : 'Tư liệu bổ sung'
 
 export function ContributionsPage() {
   const [params] = useSearchParams()
   const target = params.get('diSanId')
-  const [type, setType] = useState(target ? 'BO_SUNG' : 'DI_SAN_MOI')
-  const [heritage, setHeritage] = useState(target ?? '')
-  const [coordinates, setCoordinates] = useState({ lat: '', lng: '' })
+  const [draft, setDraft] = useState<ContributionDraft>(() => createInitialDraft(target))
+  const [step, setStep] = useState<ContributionStep>(1)
   const [image, setImage] = useState<File | null>(null)
-  const [uploaded, setUploaded] = useState<{ image: File; path: string }>()
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
-  const [page, setPage] = useState(1)
-  const catalog = useResource<Catalog>(type === 'DI_SAN_MOI' ? '/di-san/danh-muc' : null)
-  const places = useResource<Page<Heritage>>(type === 'BO_SUNG' ? '/di-san?kichThuoc=100' : null)
-  const options = places.data?.muc ?? []
-  const targetOutsideList = type === 'BO_SUNG' && target && places.data && !options.some(x => String(x.diSanId) === target)
-  const targetPlace = useResource<Page<Heritage>>(targetOutsideList ? '/di-san' + qs({ diSanId: target, kichThuoc: 1 }) : null)
-  const choices = [...options, ...(targetPlace.data?.muc ?? [])]
-  const place = choices.find(x => String(x.diSanId) === heritage)
-  const mine = useResource<Page<Contribution>>('/dong-gop-di-san/toi' + qs({ trang: page }))
-  const action = useAction(), withdrawal = useAction(), location = useAction()
-  const imageError = image && (image.size === 0 || image.size > 32 * 1024 * 1024 || (image.type && !['image/jpeg','image/png','image/webp'].includes(image.type)))
-    ? 'Chọn ảnh JPEG, PNG hoặc WebP không rỗng, tối đa 32 MiB.' : undefined
+  const [historyVersion, setHistoryVersion] = useState(0)
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget, f = new FormData(form)
-    await action.run(async () => {
-      if (imageError) throw Error(imageError)
-      if (type === 'BO_SUNG' && !place) throw Error('Hãy chọn một di sản đang công khai.')
-      let path: string | undefined
-      if (image) {
-        path = uploaded?.image === image ? uploaded.path : await upload(image)
-        setUploaded({ image, path })
-      }
-      await api('/dong-gop-di-san', 'POST', {
-        maYeuCau: requestId, loai: type, tieuDe: f.get('title'), noiDung: f.get('description'),
-        urlNguon: f.get('url') || null, anhPath: path,
-        ...(type === 'DI_SAN_MOI' ? { tinhThanhId: Number(f.get('province')), loaiDiSanId: Number(f.get('kind')), diaChi: f.get('address'),
-          viDo: Number(coordinates.lat), kinhDo: Number(coordinates.lng) } : { diSanId: place!.diSanId }),
-      })
-      form.reset(); setCoordinates({ lat: '', lng: '' }); setImage(null); setUploaded(undefined)
-      setRequestId(crypto.randomUUID()); setPage(1); mine.reload()
-    }, 'Đã gửi cho Ban văn hóa. Bạn có thể theo dõi quyết định ở Bài của tôi.')
+  function handleRetryRejected(row: EnrichedContribution) {
+    setDraft(draftFromRejected(row))
+    setImage(null)
+    setRequestId(crypto.randomUUID())
+    setStep(1)
+    requestAnimationFrame(() => {
+      document.getElementById('bieu-mau-dong-gop')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
   }
-  return <><PageTitle eyebrow="TƯ LIỆU CỘNG ĐỒNG" title="Góp một dấu chân" text="Nội dung và ảnh bạn gửi không được đăng lên trang di sản cho đến khi có quyết định duyệt." />
-    <div className="detail-columns reverse"><section className="surface"><h2>Gửi đóng góp</h2>
-      <form className="form-stack" onSubmit={e => void submit(e)}>
-        <label>Loại đóng góp<select disabled={action.busy} value={type} onChange={e => setType(e.target.value)}><option value="DI_SAN_MOI">Đề xuất di sản mới</option><option value="BO_SUNG">Bổ sung di sản đã có</option></select></label>
-        {type === 'BO_SUNG' && <><LoadState {...places} retry={places.reload} /><LoadState {...targetPlace} retry={targetPlace.reload} />
-          <label>Di sản nhận tư liệu<select value={place ? heritage : ''} disabled={action.busy} onChange={e => setHeritage(e.target.value)} required><option value="">Chọn di sản</option>{choices.map(x => <option key={x.diSanId} value={x.diSanId}>{x.ten}</option>)}</select></label>
-          {targetOutsideList && targetPlace.data?.tong === 0 && <p>Di sản trong liên kết không còn công khai. Hãy chọn địa điểm khác.</p>}
-          {place && <div className="record"><strong>{place.ten}</strong><p>{place.diaChi} · {place.tinhThanh}</p>
-            <Link className="text-link" to={placePath(place.slug)} target="_blank" rel="noreferrer">Đối chiếu hồ sơ gốc (tab mới)</Link></div>}
-        </>}
-        <label>{type === 'DI_SAN_MOI' ? 'Tên di sản' : 'Tiêu đề tư liệu'}<input name="title" maxLength={200} required /></label>
-        {type === 'DI_SAN_MOI' && <><LoadState {...catalog} retry={catalog.reload} />
-          <div className="form-grid"><label>Tỉnh, thành<select name="province" required><option value="">Chọn tỉnh, thành</option>{catalog.data?.tinhThanh.map(x => <option value={x.tinhThanhId} key={x.tinhThanhId}>{x.ten}</option>)}</select></label>
-            <label>Loại di sản<select name="kind" required><option value="">Chọn loại di sản</option>{catalog.data?.loaiDiSan.map(x => <option value={x.loaiDiSanId} key={x.loaiDiSanId}>{x.ten}</option>)}</select></label></div>
-          <label>Địa chỉ<input name="address" required maxLength={250} /></label>
-          <div className="form-grid"><label>Vĩ độ<input type="number" required min={-90} max={90} step="any" value={coordinates.lat} onChange={e => setCoordinates(x => ({ ...x, lat: e.target.value }))} /></label>
-            <label>Kinh độ<input type="number" required min={-180} max={180} step="any" value={coordinates.lng} onChange={e => setCoordinates(x => ({ ...x, lng: e.target.value }))} /></label></div>
-          <button className="button outline" type="button" disabled={location.busy} onClick={() => void location.run(async () => {
-            const p = await position(); setCoordinates({ lat: String(p.latitude), lng: String(p.longitude) })
-          }, 'Đã điền tọa độ hiện tại.') }><LocateFixed size={16} /> Lấy vị trí hiện tại</button>
-          <Feedback error={location.error} message={location.message} />
-        </>}
-        <label>Nội dung<textarea name="description" required maxLength={1600} rows={5} /></label>
-        <label>Nguồn tham khảo (tùy chọn)<input name="url" type="url" maxLength={1000} placeholder="https://…" /></label>
-        <label><span className="inline"><Camera size={17} /> Ảnh tư liệu (tùy chọn)</span><input type="file" disabled={action.busy} accept="image/jpeg,image/png,image/webp" onChange={e => { setImage(e.target.files?.[0] ?? null); setUploaded(undefined) }} />
-          <small>JPEG, PNG hoặc WebP · tối đa 32 MiB. Chỉ gửi ảnh bạn có quyền công bố.</small></label>
-        <Feedback error={imageError} />{image && !imageError && <LocalPreview file={image} />}
-        <button className="button primary" disabled={action.busy || !!imageError || (type === 'BO_SUNG' && !place)}><CirclePlus size={17} /> {action.busy ? 'Đang gửi…' : 'Gửi kiểm duyệt'}</button>
-        <Feedback error={action.error} message={action.message} />
-      </form>
-    </section><aside className="surface"><h2><ScrollText size={21} /> Bài của tôi</h2>
-      <button type="button" className="button quiet" onClick={mine.reload}>Cập nhật trạng thái</button>
-      <LoadState {...mine} retry={mine.reload} /><Feedback error={withdrawal.error} message={withdrawal.message} />
-      {mine.data?.muc.map(row => <article className="record" key={row.dongGopId}><Status value={row.trangThai} /><h3>{row.tieuDe}</h3><p>#{row.dongGopId} · {vnDate(row.taoLucUtc)} · {typeLabel(row)}{row.anhPath && ' · Có ảnh'}</p>
-        <SubmittedDetails row={row} /><PublicationLinks row={row} />{row.lyDo && <p>Lý do từ chối: {row.lyDo}</p>}{row.trangThai === 'CHO_DUYET' && <button className="button quiet" disabled={withdrawal.busy} onClick={() => void withdrawal.run(async () => {
-          try { await api('/dong-gop-di-san/' + row.dongGopId + '/rut', 'PUT') } finally { mine.reload() }
-        }, 'Đã rút đóng góp. Bài không được công bố.')}>Rút bài</button>}</article>)}
-      {mine.data?.tong === 0 && <Empty title="Chưa có bài đóng góp." />}
-      {mine.data && <Pager list={mine.data} change={setPage} />}
-    </aside></div>
-  </>
+
+  function handleCancelRetry() {
+    setDraft(createInitialDraft(target))
+    setImage(null)
+    setRequestId(crypto.randomUUID())
+    setStep(1)
+  }
+
+  function handleSubmitted() {
+    setDraft(createInitialDraft(target))
+    setImage(null)
+    setRequestId(crypto.randomUUID())
+    setStep(1)
+    setHistoryVersion(v => v + 1)
+  }
+
+  return (
+    <div className="ct-page">
+      <header className="ct-hero">
+        <div className="ct-hero-copy">
+          <span className="ct-eyebrow"><span /> TƯ LIỆU CỘNG ĐỒNG · DẤU CHÂN DI SẢN</span>
+          <h1>
+            Góp một dấu chân
+            <span>Lưu giữ ký ức, <em>nối dài hồ sơ di sản.</em></span>
+          </h1>
+          <p>
+            Đề xuất một điểm di sản mới hoặc bổ sung tư liệu, câu chuyện và hình ảnh thực tế.
+            Mọi đóng góp đều được Ban văn hóa đối chiếu cẩn trọng trước khi công bố.
+          </p>
+          <div className="ct-hero-actions">
+            <a className="button primary" href="#bieu-mau-dong-gop">
+              Bắt đầu đóng góp <ArrowDown size={16} />
+            </a>
+            <a className="button outline" href="#bai-cua-toi">
+              <ScrollText size={16} /> Theo dõi bài của tôi
+            </a>
+          </div>
+        </div>
+        <div className="ct-hero-visual">
+          <img
+            src="/images/di-san/thien-mu.webp"
+            alt="Chùa Thiên Mụ soi bóng bên dòng sông Hương"
+            fetchPriority="high"
+          />
+          <span className="ct-hero-stamp" aria-hidden="true">
+            <Compass size={26} strokeWidth={1.2} />
+            <span>TƯ LIỆU<br />CỘNG ĐỒNG</span>
+          </span>
+          <div className="ct-hero-caption">
+            <Feather size={16} />
+            <div>
+              <strong>Ghi chép từ những chuyến đi</strong>
+              <small>ĐỐI CHIẾU · KIỂM DUYỆT · CÔNG BỐ</small>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="ct-guide-strip" aria-label="Ba bước đóng góp">
+        <span><Feather size={17} /><b>01</b> Chọn loại & viết nội dung</span>
+        <span><MapPin size={17} /><b>02</b> Ghim bản đồ & đính kèm ảnh</span>
+        <span><BookOpenCheck size={17} /><b>03</b> Xem trước & gửi Ban văn hóa</span>
+      </div>
+
+      <div className="ct-layout">
+        <ContributionWizard
+          targetDiSanId={target}
+          draft={draft}
+          step={step}
+          image={image}
+          requestId={requestId}
+          onDraftChange={setDraft}
+          onStepChange={setStep}
+          onImageChange={setImage}
+          onCancelRetry={handleCancelRetry}
+          onSubmitted={handleSubmitted}
+        />
+
+        <ContributionHistory key={historyVersion}
+          diSanId={draft.type === 'BO_SUNG' ? Number(draft.heritageId) || undefined : undefined}
+          refreshVersion={historyVersion}
+          onRetryRejected={handleRetryRejected}
+        />
+      </div>
+    </div>
+  )
 }
 
-function SubmittedDetails({ row }: { row: Contribution }) {
-  const [open, setOpen] = useState(false)
-  return <details onToggle={e => setOpen(e.currentTarget.open)}><summary>Xem bài đã gửi</summary>
-    {open && <><p className="prose">{row.noiDung}</p>
-      {row.urlNguon && /^https?:\/\//i.test(row.urlNguon) && <a className="text-link" href={row.urlNguon} target="_blank" rel="noreferrer">Nguồn đã gửi</a>}
-      {row.anhPath && <ProtectedPhoto path={row.anhPath} alt={'Ảnh đã gửi: ' + row.tieuDe} />}</>}
-  </details>
-}
-
-function Pager({ list, change }: { list: Page<Contribution>; change: (page: number) => void }) {
+function Pager({ list, change }: { list: Page<EnrichedContribution>; change: (page: number) => void }) {
   const pages = Math.max(1, Math.ceil(list.tong / list.kichThuoc))
   if (pages === 1 && list.trang === 1) return null
-  return <div className="pager"><button className="button outline" disabled={list.trang <= 1} onClick={() => change(list.trang - 1)}>Trước</button>
-    <span>Trang {list.trang}</span><button className="button outline" disabled={list.trang >= pages} onClick={() => change(list.trang + 1)}>Sau</button></div>
+  return (
+    <div className="pager">
+      <button className="button outline" disabled={list.trang <= 1} onClick={() => change(list.trang - 1)}>Trước</button>
+      <span>Trang {list.trang} / {pages}</span>
+      <button className="button outline" disabled={list.trang >= pages} onClick={() => change(list.trang + 1)}>Sau</button>
+    </div>
+  )
 }
 
 export function ModerationPage() {
   const [params, setParams] = useSearchParams()
   const status = contributionStatuses.find(([key]) => key === params.get('trangThai'))?.[0] ?? 'CHO_DUYET'
-  return <div className="workspace">
-    <PageTitle eyebrow="KHÔNG GIAN KIỂM DUYỆT VĂN HÓA" title="Duyệt tư liệu cộng đồng" text="Đối chiếu bài gửi với hồ sơ gốc trước khi quyết định công bố." />
-    <nav className="chips" aria-label="Lọc theo trạng thái">{contributionStatuses.map(([key, label]) =>
-      <button type="button" className={status === key ? 'chip active' : 'chip'} aria-pressed={status === key} key={key} onClick={() => setParams({ trangThai: key })}>{label}</button>)}</nav>
-    <ModerationQueue key={status} status={status} />
+  const counts = useResource<ContributionCount[]>(contributionCountsPath)
+  return <div className="ct-mod-page">
+    <header className="mod-heading">
+      <h1>Duyệt tư liệu cộng đồng</h1>
+      <div className="mod-tabs" role="group" aria-label="Lọc theo trạng thái">
+        {contributionStatuses.map(([key, label]) => (
+          <button type="button" aria-pressed={status === key} key={key} onClick={() => setParams({ trangThai: key })}>
+            {label} {counts.data && <span>{counts.data.find(c => c.trangThai === key)?.soLuong ?? 0}</span>}
+          </button>
+        ))}
+      </div>
+    </header>
+    <ModerationQueue key={status} status={status} refreshCounts={counts.reload} />
   </div>
 }
 
-function ModerationQueue({ status }: { status: string }) {
-  const [page, setPage] = useState(1), [id, select] = useState<number>()
-  const [decision, setDecision] = useState<Contribution>()
-  const queue = useResource<Page<Contribution>>(moderationPath + qs({ trangThai: status, trang: page }))
-  const selected = queue.data?.muc.find(x => x.dongGopId === id)
-  function refresh() { select(undefined); queue.reload() }
-  return <>
-    {decision && <section className="surface" role="status"><Status value={decision.trangThai} /><h3>#{decision.dongGopId} · {decision.tieuDe}</h3>
-      {decision.trangThai === 'DA_DUYET' ? <><p>{decision.loai === 'DI_SAN_MOI' ? 'Đã tạo hồ sơ di sản công khai.' : 'Đã thêm tư liệu vào hồ sơ gốc.'} {decision.anhPath && (decision.loai === 'DI_SAN_MOI' ? 'Ảnh gửi kèm là ảnh bìa.' : 'Ảnh gửi kèm đã được thêm vào thư viện.')}</p><PublicationLinks row={decision} /></>
-        : <p>Không công bố bài hoặc ảnh. Lý do gửi cho thành viên: {decision.lyDo}</p>}</section>}
-    <div className="detail-columns reverse"><section className="surface"><h2>Danh sách đóng góp{queue.data ? ` (${queue.data.tong})` : ''}</h2>
-      <button className="button quiet" type="button" onClick={refresh}>Cập nhật danh sách</button><LoadState {...queue} retry={refresh} />
-      {queue.data?.muc.map(row => <button type="button" className={'queue-row' + (id === row.dongGopId ? ' selected' : '')} key={row.dongGopId} onClick={() => { select(row.dongGopId); setDecision(undefined) }}>
-        <span><strong>{row.tieuDe}</strong><small>#{row.dongGopId} · {typeLabel(row)} · {vnDate(row.taoLucUtc)}{row.anhPath && ' · Có ảnh'}</small></span><Status value={row.trangThai} />
-      </button>)}{queue.data?.tong === 0 && <Empty title="Danh sách này đang trống." />}
-      {queue.data && <Pager list={queue.data} change={n => { setPage(n); select(undefined) }} />}
-    </section><section className="surface">{selected ? <ReviewPanel key={selected.dongGopId} row={selected} onDecision={row => { setDecision(row); refresh() }} refreshQueue={queue.reload} />
-      : <Empty title="Chọn một đóng góp để xem chi tiết." />}</section></div>
-  </>
+function ModerationQueue({ status, refreshCounts }: { status: string; refreshCounts: () => void }) {
+  const [page, setPage] = useState(1)
+  const [id, select] = useState<number>()
+  const [decision, setDecision] = useState<EnrichedContribution>()
+  const queue = useResource<Page<EnrichedContribution>>(moderationPath + qs({ trangThai: status, trang: page }))
+  const selected = queue.data?.muc.find(x => x.dongGopId === id) ?? queue.data?.muc[0]
+  const similar = selected && status === 'CHO_DUYET' ? queue.data?.muc.filter(r =>
+    r.dongGopId !== selected.dongGopId && r.diSanId === selected.diSanId && r.tinhThanhId === selected.tinhThanhId &&
+    r.tieuDe === selected.tieuDe && r.noiDung === selected.noiDung) : undefined
+  const panel = useRef<HTMLElement>(null)
+  const heading = useRef<HTMLDivElement>(null)
+  const [conflict, setConflict] = useState('')
+
+  function refresh() {
+    refreshCounts()
+    queue.reload()
+  }
+
+  function resolved(saved?: EnrichedContribution, error = '') {
+    setDecision(saved)
+    setConflict(error)
+    select(undefined)
+    if (saved && page > 1 && queue.data?.muc.length === 1) setPage(page - 1)
+    refresh()
+    requestAnimationFrame(() => heading.current?.scrollIntoView({ block: 'start' }))
+  }
+
+  const lastPage = queue.data && Math.max(1, Math.ceil(queue.data.tong / queue.data.kichThuoc))
+  if (lastPage && page > lastPage) setPage(lastPage)
+
+  return <div ref={heading}>
+    <Feedback error={conflict} />
+    {decision && <section className="mod-result" role="status">
+      <Status value={decision.trangThai} /> <strong>#{decision.dongGopId} · {decision.tieuDe}</strong>
+      {decision.lyDo && <p>Lý do từ chối: {decision.lyDo}</p>}
+      <PublicationLinks row={decision} />
+    </section>}
+    <LoadState {...queue} retry={refresh} />
+    {queue.data && !selected && <Empty title="Không có bài trong mục này."><button className="button quiet" onClick={refresh}>Cập nhật danh sách</button></Empty>}
+    {queue.data && selected && <div className="mod-grid">
+      <section className="mod-inbox" aria-label="Danh sách đóng góp">
+        <div className="mod-toolbar"><h2>Danh sách bài gửi</h2>
+          <button type="button" aria-label="Cập nhật danh sách" title="Cập nhật danh sách" onClick={refresh}><RefreshCw size={16} /></button>
+        </div>
+        <div className="mod-list">
+          {queue.data.muc.map(row => <button type="button" key={row.dongGopId} className="mod-row"
+            aria-pressed={row.dongGopId === selected.dongGopId}
+            onClick={() => {
+              select(row.dongGopId); setDecision(undefined); setConflict('')
+              requestAnimationFrame(() => {
+                panel.current?.focus({ preventScroll: true })
+                if (matchMedia('(max-width: 800px)').matches || (panel.current?.getBoundingClientRect().top ?? 0) < 0)
+                  panel.current?.scrollIntoView({ block: 'start' })
+              })
+            }}>
+            <small><b>#{row.dongGopId}</b> {typeLabel(row)} {row.anhPath && <Image size={14} aria-label="Có ảnh" />}</small>
+            <strong>{row.tieuDe}</strong>
+            <small><span>{row.tenNguoiGui || `Thành viên #${row.nguoiDungId}`}</span><time>{vnDate(row.taoLucUtc)}</time></small>
+          </button>)}
+        </div>
+        <Pager list={queue.data} change={n => { setPage(n); select(undefined) }} />
+      </section>
+      <section ref={panel} className="mod-detail" tabIndex={-1} aria-label="Chi tiết bài gửi">
+        {decision?.dongGopId !== selected.dongGopId && <ReviewPanel key={selected.dongGopId} row={selected} similar={similar}
+          onDecision={resolved} refreshQueue={message => resolved(undefined, message)} />}
+      </section>
+    </div>}
+  </div>
 }
 
-function ReviewPanel({ row, onDecision, refreshQueue }: { row: Contribution; onDecision: (row: Contribution) => void; refreshQueue: () => void }) {
+function ReviewPanel({
+  row,
+  similar,
+  onDecision,
+  refreshQueue,
+}: {
+  row: EnrichedContribution
+  similar?: EnrichedContribution[]
+  onDecision: (row: EnrichedContribution) => void
+  refreshQueue: (message: string) => void
+}) {
   const { profile } = useSession()
-  const supplement = row.loai === 'BO_SUNG', pending = row.trangThai === 'CHO_DUYET'
+  const supplement = row.loai === 'BO_SUNG'
+  const pending = row.trangThai === 'CHO_DUYET'
   const original = useResource<HeritageDetail>(supplement && row.slugDiSan ? placePath(row.slugDiSan) : null)
   const place = original.data?.diSan
-  const [reason, setReason] = useState(''), [slug, setSlug] = useState('')
-  const [photoReady, setPhotoReady] = useState(false), [attempt, setAttempt] = useState(0)
+  const [reason, setReason] = useState('')
+  const [slug, setSlug] = useState(() => row.tieuDe.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').slice(0, 160).replace(/^-|-$/g, ''))
+  const [mode, setMode] = useState<'approve' | 'reject'>()
+  const [photoReady, setPhotoReady] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const own = profile?.nguoiDungId === row.nguoiDungId
   const action = useAction()
   const canPublish = (!supplement || (!!place && place.diSanId === row.diSanId)) && (!row.anhPath || photoReady)
+
   async function decide(approve: boolean) {
     await action.run(async () => {
       if (approve && !canPublish) throw Error('Cần đối chiếu hồ sơ và xem được ảnh gửi kèm trước khi công bố.')
-      if (approve && !supplement && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug.trim())) throw Error('Nhập slug gồm chữ thường không dấu, số và dấu gạch nối.')
+      if (approve && !supplement && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug.trim())) {
+        throw Error('Nhập slug gồm chữ thường không dấu, số và dấu gạch nối.')
+      }
       if (!approve && !reason.trim()) throw Error('Hãy ghi lý do để thành viên biết vì sao bài bị từ chối.')
       try {
-        const saved = await api<Contribution>(`${moderationPath}/${row.dongGopId}/duyet`, 'PUT', {
-          quyetDinh: approve ? 'DA_DUYET' : 'TU_CHOI', slug: approve && !supplement ? slug.trim() : null, lyDo: approve ? null : reason.trim(),
+        const saved = await api<EnrichedContribution>(`${moderationPath}/${row.dongGopId}/duyet`, 'PUT', {
+          quyetDinh: approve ? 'DA_DUYET' : 'TU_CHOI',
+          slug: approve && !supplement ? slug.trim() : null,
+          lyDo: approve ? null : reason.trim(),
         })
         onDecision(saved)
       } catch (error) {
-        if (error instanceof ApiError && error.status === 409) refreshQueue()
+        if (error instanceof ApiError && error.status === 409) {
+          const current = await api<EnrichedContribution>(`${moderationPath}/${row.dongGopId}`).catch(() => null)
+          if (current && current.trangThai !== 'CHO_DUYET') refreshQueue(error.message)
+        }
         throw error
       }
     })
   }
+
   return <>
-    <Status value={row.trangThai} /><p>{typeLabel(row)} #{row.dongGopId} · Thành viên #{row.nguoiDungId} · {vnDate(row.taoLucUtc)}</p>
-    {supplement && <section className="record"><p className="eyebrow">HỒ SƠ DI SẢN GỐC · #{row.diSanId}</p>
-      <LoadState {...original} retry={original.reload} />{place && <><h3>{place.ten}</h3><p>{place.loaiDiSan} · {place.tinhThanh}</p><p>{place.diaChi}</p>
-        <div className="place-cover"><Cover slug={place.slug} path={place.anhBiaPath} alt={'Ảnh bìa hiện tại của ' + place.ten} /></div>
-        <p>{place.tomTat}</p><Link className="text-link" to={placePath(place.slug)} target="_blank" rel="noreferrer">Đọc toàn bộ hồ sơ gốc (tab mới)</Link></>}
+    <div className="mod-meta"><span>#{row.dongGopId} · {typeLabel(row)}</span><Status value={row.trangThai} /></div>
+    <h2>{row.tieuDe}</h2>
+    <p className="mod-byline">{row.tenNguoiGui || `Thành viên #${row.nguoiDungId}`} · {vnDate(row.taoLucUtc)}</p>
+    {!supplement && <div className="mod-address">
+      <strong>{row.tenLoaiDiSan} · {row.tenTinhThanh}</strong>
+      <p>{row.diaChi}</p>
+      <a className="text-link" href={`https://www.openstreetmap.org/?mlat=${row.viDo}&mlon=${row.kinhDo}#map=17/${row.viDo}/${row.kinhDo}`} target="_blank" rel="noreferrer">
+        <MapPin size={15} /> {row.viDo}, {row.kinhDo} <ArrowUpRight size={14} />
+      </a>
+    </div>}
+    <p className="mod-text">{row.noiDung}</p>
+    {!!similar?.length && <p className="mod-similar" role="note">Trùng tiêu đề và nội dung với {similar.map(r => `#${r.dongGopId}`).join(', ')}. Hãy kiểm tra ảnh và nguồn trước khi duyệt.</p>}
+    {row.urlNguon && /^https?:\/\//i.test(row.urlNguon) && <a href={row.urlNguon} target="_blank" rel="noreferrer" className="text-link">Nguồn: {row.urlNguon}</a>}
+    {row.anhPath && (pending || row.trangThai === 'DA_DUYET') && <figure className="mod-photo">
+      <ProtectedPhoto key={attempt} path={row.anhPath} alt={'Ảnh đề xuất: ' + row.tieuDe} onReady={() => setPhotoReady(true)} />
+      {!photoReady && <button type="button" className="button quiet" onClick={() => setAttempt(n => n + 1)}>Tải lại ảnh</button>}
+    </figure>}
+    {supplement && <section className="mod-original">
+      <LoadState {...original} retry={original.reload} />
+      {place && <>
+        <Link to={placePath(place.slug)} target="_blank" rel="noreferrer">
+          <Cover slug={place.slug} path={place.anhBiaPath} alt="" />
+          <span><small>HỒ SƠ GỐC</small><strong>{place.ten}</strong>{place.loaiDiSan} · {place.tinhThanh}</span>
+          <ArrowUpRight size={18} />
+        </Link>
+        <details><summary>Đối chiếu nội dung gốc</summary><p>{place.diaChi}</p><p>{place.tomTat}</p></details>
+      </>}
       {!row.slugDiSan && <p>Di sản gốc không còn công khai. Không thể công bố bổ sung.</p>}
     </section>}
-    <p className="eyebrow">NỘI DUNG THÀNH VIÊN GỬI</p><h2>{row.tieuDe}</h2><p className="prose">{row.noiDung}</p>
-    {row.diaChi && <p>{row.diaChi} · {row.viDo}, {row.kinhDo}</p>}
-    {row.urlNguon && /^https?:\/\//i.test(row.urlNguon) && <p><a href={row.urlNguon} target="_blank" rel="noreferrer" className="text-link">Nguồn: {row.urlNguon}</a></p>}
-    {row.anhPath && (pending || row.trangThai === 'DA_DUYET') && <div><strong>Ảnh thành viên gửi</strong>
-      <ProtectedPhoto key={attempt} path={row.anhPath} alt={'Ảnh đề xuất: ' + row.tieuDe} onReady={() => setPhotoReady(true)} />
-      {!photoReady && <button type="button" className="button quiet" onClick={() => setAttempt(n => n + 1)}>Tải lại ảnh</button>}</div>}
-    {row.lyDo && <p>Lý do từ chối: {row.lyDo}</p>}{row.duyetLucUtc && <p>Ngày xử lý: {vnDate(row.duyetLucUtc)}</p>}
+    {row.lyDo && <p>Lý do từ chối: {row.lyDo}</p>}
+    {row.duyetLucUtc && <p className="mod-byline">Ngày xử lý: {vnDate(row.duyetLucUtc)}</p>}
     <PublicationLinks row={row} />
-    {pending && (own ? <p>Bạn là người gửi. Một cán bộ khác phải xử lý đóng góp này.</p> : <div className="form-stack block">
-      <strong>Nếu duyệt</strong><p>{supplement ? 'Nội dung và nguồn được thêm vào mục Tư liệu. Ảnh gửi kèm được thêm vào thư viện, không thay ảnh bìa hay bài viết gốc.' : 'Hệ thống tạo một hồ sơ di sản công khai mới. Ảnh gửi kèm sẽ là ảnh bìa.'}</p>
-      {!supplement && <label>Slug cho trang mới (bắt buộc khi duyệt)<input value={slug} onChange={e => setSlug(e.target.value)} maxLength={160} placeholder="vi-du-di-san-moi" /></label>}
-      <button type="button" className="button primary" disabled={action.busy || !canPublish} onClick={() => void decide(true)}>Duyệt và công bố</button>
-      <label>Lý do từ chối (gửi cho thành viên)<textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={500} rows={3} /></label>
-      <button type="button" className="button outline" disabled={action.busy} onClick={() => void decide(false)}>Từ chối, không công bố</button>
-      <Feedback error={action.error} />
-    </div>)}
+    {pending && (own ? <p>Bạn là người gửi. Một cán bộ khác phải xử lý đóng góp này.</p> :
+      <div className="mod-decision">
+        {mode === 'approve' && <>
+          <p>{supplement ? `Thêm nội dung vào mục Tư liệu của ${place?.ten}${row.anhPath ? ' và ảnh vào thư viện' : ''}. Giữ nguyên bài viết và ảnh bìa.`
+            : `Tạo trang di sản công khai mới${row.anhPath ? ' với ảnh gửi kèm làm ảnh bìa' : ''}.`}</p>
+          {!supplement && <label>Đường dẫn trang di sản
+            <input value={slug} onChange={e => setSlug(e.target.value)} maxLength={160} placeholder="vi-du-di-san-moi" />
+            <small>/di-san/{slug}</small>
+          </label>}
+        </>}
+        {mode === 'reject' && <label>Lý do từ chối gửi cho thành viên
+          <textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={500} rows={3} required />
+        </label>}
+        <div className="mod-actions">
+          {!mode ? <>
+            <button className="button primary" disabled={!canPublish} onClick={() => setMode('approve')}><Check size={16} /> Duyệt và công bố</button>
+            <button className="button outline" onClick={() => setMode('reject')}><X size={16} /> Từ chối</button>
+          </> : <>
+            <button className="button primary" disabled={action.busy || (mode === 'approve' ? !canPublish : !reason.trim())} onClick={() => void decide(mode === 'approve')}>
+              {action.busy ? 'Đang xử lý…' : mode === 'approve' ? 'Xác nhận công bố' : 'Xác nhận từ chối'}
+            </button>
+            <button className="button quiet" disabled={action.busy} onClick={() => { setMode(undefined); action.clearError() }}>Hủy</button>
+          </>}
+        </div>
+        <Feedback error={action.error} />
+      </div>)}
   </>
 }

@@ -24,8 +24,15 @@ public sealed class ContributionsController(ContributionRepository contributions
     }
 
     [HttpGet("toi")]
-    public Task<PageResult<ContributionDto>> Mine([Range(1, 5000)] int trang = 1, CancellationToken ct = default) =>
-        contributions.ListAsync(user.Id, null, trang, ct);
+    public Task<PageResult<ContributionDto>> Mine(
+        [Range(1, 5000)] int trang = 1,
+        [OneOf("CHO_DUYET", "DA_DUYET", "TU_CHOI", "DA_RUT")] string? trangThai = null,
+        CancellationToken ct = default) =>
+        contributions.ListAsync(user.Id, trangThai, trang, ct);
+
+    [HttpGet("toi/thong-ke")]
+    public Task<List<ContributionCount>> MyCounts(CancellationToken ct) =>
+        contributions.CountsAsync(user.Id, ct);
 
     [HttpGet("{id:long}")]
     public Task<ContributionDto> Detail(long id, CancellationToken ct) => contributions.FindAsync(id, user.Id, ct);
