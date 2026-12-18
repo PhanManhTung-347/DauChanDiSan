@@ -31,6 +31,6 @@ export function useAction() {
     } catch (err) { setError(errorText(err)); return undefined }
     finally { setBusy(false) }
   }
-  return { busy, message, error, run }
+  return { busy, message, error, run, clearError: () => setError('') }
 }
 
