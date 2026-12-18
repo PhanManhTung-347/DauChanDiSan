@@ -10,7 +10,19 @@ Website khám phá di sản Việt Nam, tham gia trải nghiệm địa phương
 
 Dùng SQL Server 2022 hoặc mới hơn, .NET SDK 10, Node.js 24 và Python 3.11 hoặc 3.12. Các lệnh dưới đây dùng PowerShell và bắt đầu từ thư mục chứa README.
 
-1. **Cảnh báo: chạy `DauChanDiSan.sql` sẽ xóa toàn bộ database `DauChanDiSan` nếu đã tồn tại**, ngắt các kết nối và hủy giao dịch chưa hoàn tất. Hãy sao lưu dữ liệu cần giữ, kiểm tra đúng instance và dừng ứng dụng trước khi chạy. Trong SSMS, mở New Query và chạy toàn bộ file này để tạo lại database, cấu trúc và dữ liệu mẫu. Không cần chạy thêm file SQL nào.
+1. Sao lưu dữ liệu cần giữ, dừng ứng dụng và kiểm tra đúng instance SQL Server. Trong SSMS, mở **New Query** và chạy **toàn bộ** [DauChanDiSan.sql](DauChanDiSan.sql) một lần, giữ `DECLARE @ResetDatabase bit = 0;`. Không cần file SQL khác.
+
+   | Trạng thái `DauChanDiSan` | Hành vi mặc định (`0`) |
+   | --- | --- |
+   | Chưa tồn tại | Tạo database, cấu trúc và dữ liệu mẫu, sau đó áp dụng bản 1.5.0. |
+   | Bản 1.4.0 đầy đủ danh bạ dịch vụ (bao gồm các bản Git `b992b24` và `d43e753`) | Nâng cấp trong một giao dịch, không tạo lại tài khoản và hành trình gốc. Bổ sung tính năng, chuẩn hóa nhãn mẫu, điền giá vé còn trống và thêm bảng xếp hạng minh họa riêng. |
+   | Đã ở 1.5.0 | Thông báo đã cập nhật, không chạy lại phần nâng cấp. |
+   | Cấu trúc gốc không được hỗ trợ hoặc phiên bản lạ | Dừng và báo lỗi. Kiểm tra lỗi đầu tiên, không bật reset để xử lý lỗi nâng cấp. |
+
+   Kiểm tra kết quả bằng `SELECT * FROM DauChanDiSan.dbo.PhienBanCSDL ORDER BY CaiDatLucUtc DESC;`. Mốc `1.5.0` chỉ được ghi khi bước nâng cấp thành công. Nếu dùng dòng lệnh, chạy `sqlcmd -S localhost -E -b -I -f 65001 -i DauChanDiSan.sql` từ thư mục dự án để dừng khi gặp lỗi.
+
+   **Chỉ khi muốn xóa và cài lại:** đổi `@ResetDatabase` thành `1` trong bản chạy cục bộ. Thao tác này ngắt kết nối, hủy giao dịch đang mở và **xóa toàn bộ database `DauChanDiSan`**, kể cả tài khoản, phân quyền và lịch sử trong SQL. Không thể hoàn tác việc xóa bằng giao dịch nâng cấp. Sao lưu trước và đổi lại `0` ngay sau khi dùng.
+
 2. Cấu hình và mở backend trong terminal thứ nhất.
 
 ```powershell
