@@ -12,7 +12,7 @@ namespace DauChanDiSan.Api.Features.Accounts;
 
 public sealed record ProfileInput([Required, StringLength(120)] string HoTen,
     [StringLength(450)] string? AnhDaiDienPath, bool ChoPhepCaNhanHoa);
-public sealed record AccountAccessInput(bool HoatDong, bool DoiTac, bool? KiemDuyetVanHoa);
+public sealed record AccountAccessInput(bool? HoatDong = null, bool? DoiTac = null, bool? KiemDuyetVanHoa = null);
 
 [ApiController, Route("api/tai-khoan"), Authorize]
 public sealed class AccountsController(DauChanDiSanDbContext db, SqlProcedures sql, CurrentUser user, MediaStorage storage) : ControllerBase
@@ -20,9 +20,24 @@ public sealed class AccountsController(DauChanDiSanDbContext db, SqlProcedures s
     [HttpPost("dong-bo")]
     public async Task<IActionResult> Sync(CancellationToken ct)
     {
+        var email = user.Email;
+        if (!user.EmailVerified || string.IsNullOrWhiteSpace(email)) throw ApiFault.Denied();
+        if (email.Length > 254) throw ApiFault.Invalid("Email vượt quá 254 ký tự.");
+
+        // Consume only the verified address, in the same transaction as UID-based sync.
+        // The procedure ignores HoTenLanDau for existing UIDs and grants only THANH_VIEN on insert.
+        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+        var invitation = await sql.QueryAsync("""
+            IF OBJECT_ID(N'dbo.LoiMoiTaiKhoan', N'U') IS NOT NULL
+                DELETE FROM dbo.LoiMoiTaiKhoan WITH (HOLDLOCK)
+                OUTPUT deleted.HoTen
+                WHERE Email=@Email AND HetHanUtc>SYSUTCDATETIME();
+            """, ct, ("Email", email.ToLowerInvariant()));
+        var name = invitation.SingleOrDefault()?["HoTen"] as string ?? user.DisplayName;
         await sql.RunAsync("dbo.usp_DongBoFirebase", ct, ("FirebaseUid", user.Uid),
-            ("Email", user.Email), ("EmailDaXacMinh", user.EmailVerified && user.Email is not null),
-            ("HoTenLanDau", user.DisplayName is { Length: > 120 } name ? name[..120] : user.DisplayName));
+            ("Email", email), ("EmailDaXacMinh", true),
+            ("HoTenLanDau", name is { Length: > 120 } ? name[..120] : name));
+        if (tx is not null) await tx.CommitAsync(ct);
         return Ok(await ProfileByUid(ct));
     }
 
@@ -58,15 +73,38 @@ public sealed class AccountsController(DauChanDiSanDbContext db, SqlProcedures s
 public sealed class AccountAdminController(DauChanDiSanDbContext db, CurrentUser user) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] string? q, [FromQuery, Range(1, 5000)] int trang = 1,
-        CancellationToken ct = default)
+    public async Task<IActionResult> List([FromQuery, StringLength(320)] string? q,
+        [FromQuery] string? vaiTro, [FromQuery] bool? hoatDong,
+        [FromQuery, Range(1, int.MaxValue)] int trang = 1, CancellationToken ct = default)
     {
+        const int kichThuoc = 30;
+        const string searchCollation = "Latin1_General_100_CI_AI_SC";
         var rows = db.NguoiDungs.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(q))
-            rows = rows.Where(x => x.HoTen.Contains(q) || (x.Email != null && x.Email.Contains(q)));
-        return Ok(new { tong = await rows.CountAsync(ct), trang, muc = await rows.OrderBy(x => x.NguoiDungId)
-            .Skip((trang - 1) * 30).Take(30).Select(x => new { x.NguoiDungId, x.HoTen, x.Email,
-                x.HoatDong, vaiTro = x.NguoiDungVaiTros.Select(r => r.MaVaiTro) }).ToListAsync(ct) });
+        {
+            var term = q.Trim().Replace('Đ', 'D').Replace('đ', 'd');
+            rows = rows.Where(x => EF.Functions.Collate(x.HoTen.Replace("Đ", "D").Replace("đ", "d"), searchCollation).Contains(term)
+                || (x.Email != null && EF.Functions.Collate(x.Email.Replace("Đ", "D").Replace("đ", "d"), searchCollation).Contains(term)));
+        }
+        if (hoatDong is bool active)
+            rows = rows.Where(x => x.HoatDong == active);
+        if (!string.IsNullOrWhiteSpace(vaiTro))
+        {
+            var role = vaiTro.Trim().ToUpperInvariant();
+            if (role is not (Roles.Admin or Roles.Culture or Roles.Partner or Roles.Member))
+                throw ApiFault.Invalid("Vai trò không hợp lệ.");
+            rows = rows.Where(x => x.NguoiDungVaiTros.Any(r => r.MaVaiTro == role));
+            // Everyone starts as a member. This option finds members without additional roles.
+            if (role == Roles.Member)
+                rows = rows.Where(x => !x.NguoiDungVaiTros.Any(r => r.MaVaiTro != Roles.Member));
+        }
+
+        var tong = await rows.CountAsync(ct);
+        trang = Math.Min(trang, Math.Max(1, (int)Math.Ceiling((double)tong / kichThuoc)));
+        var muc = await rows.OrderBy(x => x.NguoiDungId).Skip((trang - 1) * kichThuoc).Take(kichThuoc)
+            .Select(x => new { x.NguoiDungId, x.HoTen, x.Email, x.EmailDaXacMinh, x.HoatDong, x.AnhDaiDienPath,
+                vaiTro = x.NguoiDungVaiTros.OrderBy(r => r.MaVaiTro).Select(r => r.MaVaiTro) }).ToListAsync(ct);
+        return Ok(new { tong, trang, kichThuoc, muc });
     }
 
     [HttpPut("{id:int}/truy-cap")]
@@ -76,8 +114,12 @@ public sealed class AccountAdminController(DauChanDiSanDbContext db, CurrentUser
             ?? throw ApiFault.Missing("Tài khoản không tồn tại.");
         if (id == user.Id || row.NguoiDungVaiTros.Any(x => x.MaVaiTro == Roles.Admin))
             throw ApiFault.Denied();
-        row.HoatDong = input.HoatDong;
-        SetRole(Roles.Partner, input.DoiTac);
+        if (input.HoatDong is null && input.DoiTac is null && input.KiemDuyetVanHoa is null)
+            throw ApiFault.Invalid("Hãy chọn trạng thái hoặc quyền cần thay đổi.");
+        if (input.HoatDong is bool active)
+            row.HoatDong = active;
+        if (input.DoiTac is bool partner)
+            SetRole(Roles.Partner, partner);
         if (input.KiemDuyetVanHoa is bool reviewer)
             SetRole(Roles.Culture, reviewer);
         await db.SaveChangesAsync(ct);

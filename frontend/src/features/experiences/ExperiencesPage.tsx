@@ -1,11 +1,12 @@
 import { useRef } from 'react'
-import { ArrowDown, ArrowRight, CalendarDays, Clock, Compass, MapPin, Search } from 'lucide-react'
+import { ArrowDown, ArrowUpRight, CalendarDays, Clock, Compass, MapPin, Search } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { qs } from '../../shared/api'
 import { money } from '../../shared/format'
 import { useResource } from '../../shared/hooks'
 import type { Experience, Page } from '../../shared/types'
 import { Empty, LoadState } from '../../shared/ui'
+import { FavoriteButton } from '../favorites/FavoriteButton'
 import { ExperienceImage } from './ExperienceImage'
 import './experience-list.css'
 
@@ -23,16 +24,19 @@ function ExperienceFacts({ experience }: { experience: Experience }) {
   </div>
 }
 
-function ExperienceDetailsLink({ experience }: { experience: Experience }) {
+function ExperienceLink({ experience }: { experience: Experience }) {
   return <Link className="button experience-cta" to={'/trai-nghiem/' + encodeURIComponent(experience.slug)}
     aria-label={`Xem lịch & chi tiết: ${experience.ten}`}>
-    <CalendarDays size={16} aria-hidden="true" /> Xem lịch &amp; chi tiết <ArrowRight size={16} aria-hidden="true" />
+    <CalendarDays size={16} aria-hidden /> Xem lịch &amp; chi tiết <ArrowUpRight size={16} aria-hidden />
   </Link>
 }
 
 function ExperienceCard({ experience }: { experience: Experience }) {
-  return <article className="experience-card">
-    <ExperienceImage experience={experience} />
+  return <article className="experience-card" data-reveal>
+    <div className="experience-card-photo-wrap">
+      <ExperienceImage experience={experience} />
+      <FavoriteButton loai="TRAI_NGHIEM" id={experience.traiNghiemId} label={experience.ten} className="fav-heart-overlay" />
+    </div>
     <div className="experience-card-copy">
       {experience.tenDoiTac && <p className="experience-byline">{experience.tenDoiTac}</p>}
       <h3>{experience.ten}</h3>
@@ -41,7 +45,7 @@ function ExperienceCard({ experience }: { experience: Experience }) {
     </div>
     <div className="experience-card-action">
       <ExperiencePrice value={experience.giaMoiNguoi} />
-      <ExperienceDetailsLink experience={experience} />
+      <ExperienceLink experience={experience} />
     </div>
   </article>
 }
@@ -61,21 +65,23 @@ export function ExperiencesPage() {
   }
 
   return <div className="experience-index">
-    <header className={`experience-hero${featured ? ' has-feature' : ''}`}>
+    <header className={'experience-hero' + (featured ? ' has-feature' : '')}>
       <div className="experience-hero-copy">
-        <p className="experience-kicker"><Compass size={16} aria-hidden="true" /> GẶP GỠ CỘNG ĐỒNG</p>
+        <p className="experience-kicker"><Compass size={16} aria-hidden /> GẶP GỠ CỘNG ĐỒNG</p>
         <h1>Trải nghiệm bản địa</h1>
-        {!featured && <p className="experience-intro">Chọn một hoạt động và gặp những người gìn giữ di sản.</p>}
-        {featured && <div className="experience-feature">
+        {featured ? <div className="experience-feature">
           <p className="experience-feature-label">Gợi ý trải nghiệm</p>
           <h2>{featured.ten}</h2>
           <p className="experience-description">{featured.moTa}</p>
           <ExperienceFacts experience={featured} />
           <div className="experience-feature-footer">
             <ExperiencePrice value={featured.giaMoiNguoi} />
-            <ExperienceDetailsLink experience={featured} />
+            <div className="experience-feature-actions">
+              <FavoriteButton loai="TRAI_NGHIEM" id={featured.traiNghiemId} label={featured.ten} variant="pill" />
+              <ExperienceLink experience={featured} />
+            </div>
           </div>
-        </div>}
+        </div> : <p className="experience-intro">Chọn một hoạt động và gặp những người gìn giữ di sản.</p>}
       </div>
       {featured && <ExperienceImage experience={featured} featured />}
     </header>
@@ -83,10 +89,10 @@ export function ExperiencesPage() {
     <section className="experience-directory" aria-labelledby="experience-directory-title">
       <div className="experience-toolbar">
         <div>
-          <p className="experience-directory-kicker"><ArrowDown size={14} aria-hidden="true" /> CHỌN HOẠT ĐỘNG</p>
+          <p className="experience-directory-kicker"><ArrowDown size={14} aria-hidden /> CHỌN HOẠT ĐỘNG</p>
           <h2 ref={heading} tabIndex={-1} id="experience-directory-title">{query ? 'Kết quả tìm kiếm' : 'Tất cả trải nghiệm'}</h2>
           <p className="experience-count" role="status">
-            {list.data ? <><strong>{list.data.tong}</strong> hoạt động{query && <> cho “{query}”</>}</> : null}
+            {list.data && <><strong>{list.data.tong}</strong> hoạt động{query && <> cho “{query}”</>}</>}
           </p>
         </div>
         <form key={query} role="search" aria-label="Tìm trải nghiệm" className="experience-search" onSubmit={e => {

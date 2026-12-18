@@ -1,50 +1,86 @@
-import { useState } from 'react'
-import { api } from '../../shared/api'
+import { useRef, useState } from 'react'
+import { api, upload } from '../../shared/api'
 import { numberOrNull } from '../../shared/format'
-import { EditorForm } from '../../shared/EditorForm'
-import { useAction, useResource } from '../../shared/hooks'
-import { LoadState,Feedback } from '../../shared/ui'
-import type { Catalog, HeritageDetail } from '../../shared/types'
-import { useSession } from '../accounts/session'
+import { useAction } from '../../shared/hooks'
+import { Feedback } from '../../shared/ui'
+import type { Catalog } from '../../shared/types'
+import type { RecordData } from './CultureCatalog'
 
-export function HeritageStudio({id,onSaved}:{id?:number;onSaved:()=>void}) {
-  const path='/quan-tri/di-san'
-  const catalog=useResource<Catalog>('/di-san/danh-muc')
-  const detail=useResource<HeritageDetail & {chuDeIds:number[]}>(id?path+'/'+id:null)
-  const [version,update]=useState(0)
-  const {profile}=useSession()
-  const action=useAction()
-  const row=detail.data?.diSan as (HeritageDetail['diSan'] & {trangThai:string;giaVeThamKhao?:number;thoiLuongPhut?:number})|undefined
-  const saved=()=>{detail.reload();onSaved();update(v=>v+1)}
-  if(!catalog.data || (id && !row)) return <LoadState {...(catalog.data?detail:catalog)} retry={catalog.data?detail.reload:catalog.reload}/>
-  const data=catalog.data
-  return <section><EditorForm key={String(id)+'-'+version} title={id?'Phân loại và thông tin tham quan':'Tạo hồ sơ di sản'} reset={!id} fields={[
-    ...(!id?[{name:'ten',label:'Tên di sản',required:true},{name:'slug',label:'Đường dẫn (ví dụ dai-noi-hue)',required:true},
-      {name:'tomTat',label:'Tóm tắt',required:true},{name:'diaChi',label:'Địa chỉ',required:true},
-      {name:'viDo',label:'Vĩ độ',type:'number' as const,step:'any',min:-90,max:90,required:true},{name:'kinhDo',label:'Kinh độ',type:'number' as const,step:'any',min:-180,max:180,required:true}]:[]),
-    {name:'tinh',label:'Tỉnh thành',value:row?.tinhThanhId,required:true,options:data.tinhThanh.map(x=>[x.tinhThanhId,x.ten])},
-    {name:'loai',label:'Loại di sản',value:row?.loaiDiSanId,required:true,options:data.loaiDiSan.map(x=>[x.loaiDiSanId,x.ten])},
-    {name:'topics',label:'Mã chủ đề, cách nhau bằng dấu phẩy ('+data.chuDe.map(x=>x.chuDeId+' = '+x.ten).join(', ')+')',value:detail.data?.chuDeIds.join(', ')},
-    {name:'gia',label:'Giá vé tham khảo (đồng)',type:'number',min:0,value:row?.giaVeThamKhao},
-    {name:'minutes',label:'Thời lượng tham quan (phút)',type:'number',min:1,max:1440,value:row?.thoiLuongPhut},
-    {name:'radius',label:'Bán kính check-in (m)',type:'number',min:10,max:3000,required:true,value:row?.banKinhCheckInM??150},
-    {name:'gps',label:'Sai số GPS tối đa (m)',type:'number',min:5,max:500,required:true,value:row?.saiSoGpsToiDaM??50}
-  ]} save={async f=>{
-    const ids=f.topics.split(',').map(x=>x.trim()).filter(Boolean).map(Number)
-    if(ids.some(n=>!data.chuDe.some(x=>x.chuDeId===n)))throw Error('Có mã chủ đề chưa hợp lệ.')
-    await api(path+(id?'/'+id:''),id?'PUT':'POST',{...(row??{ten:f.ten,slug:f.slug,tomTat:f.tomTat,diaChi:f.diaChi,viDo:+f.viDo,kinhDo:+f.kinhDo,trangThai:'NHAP'}),
-      tinhThanhId:+f.tinh,loaiDiSanId:+f.loai,chuDeIds:ids,giaVeThamKhao:numberOrNull(f.gia),thoiLuongPhut:numberOrNull(f.minutes),banKinhCheckInM:+f.radius,saiSoGpsToiDaM:+f.gps});saved()
-  }}/>
-  {id && detail.data && <><EditorForm title="Thêm khung giờ tham quan" fields={[
-    {name:'day',label:'Thứ trong tuần (1–7)',type:'number',min:1,max:7,required:true},{name:'open',label:'Giờ mở',type:'time',required:true},{name:'close',label:'Giờ đóng',type:'time',required:true}
-  ]} save={async f=>{await api(path+'/'+id+'/gio-tham-quan','POST',{thuTrongTuan:+f.day,gioMo:f.open+':00',gioDong:f.close+':00'});detail.reload()}}/>
-    {detail.data.gioThamQuan.map(h=><p key={h.gioThamQuanId}>{h.thuTrongTuan} · {h.gioMo} – {h.gioDong} <button disabled={action.busy} onClick={()=>void action.run(async()=>{
-      await api(path+'/'+id+'/gio-tham-quan/'+h.gioThamQuanId,'DELETE');detail.reload()
-    })}>Gỡ khung giờ</button></p>)}
-    <EditorForm title="Bổ sung nguồn tư liệu" reset fields={[{name:'tieuDe',label:'Tiêu đề',required:true},{name:'trichYeu',label:'Trích yếu',required:true,type:'textarea'},{name:'nguon',label:'Nguồn',required:true},{name:'urlNguon',label:'Liên kết nguồn',type:'url'}]}
-      save={async f=>{await api(path+'/'+id+'/tu-lieu','POST',{...f,urlNguon:f.urlNguon||null});detail.reload()}}/>
-    {detail.data.tuLieu.map(t=><p key={t.tuLieuId}>{t.tieuDe} · {t.nguon} {profile?.vaiTro.includes('QUAN_TRI') && <button disabled={action.busy} onClick={()=>void action.run(async()=>{
-      await api(path+'/tu-lieu/'+t.tuLieuId+'/cong-khai','PUT',{congKhai:!(t as typeof t & {congKhai:boolean}).congKhai});detail.reload()
-    })}>{(t as typeof t & {congKhai:boolean}).congKhai?'Ẩn':'Duyệt'}</button>}</p>)}
-    <Feedback error={action.error} message={action.message}/></>}</section>
+type Props = {
+  data?: RecordData; catalog: Catalog; onSaved: (id: number) => void; cancel: () => void; autoSlug?: boolean
+  setDirty: (value: boolean) => void; setBusy: (value: boolean) => void
+}
+function slugify(text: string) {
+  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]+/g, '-').slice(0, 160).replace(/^-|-$/g, '')
+}
+export function HeritageStudio({ data, catalog, onSaved, cancel, setDirty, setBusy, autoSlug=false }: Props) {
+  const row = data?.diSan
+  const action = useAction()
+  const [slug, setSlug] = useState(row?.slug ?? '')
+  const [custom, setCustom] = useState(!!row)
+  const [status, setStatus] = useState(row?.trangThai ?? 'NHAP')
+  const uploads = useRef(new WeakMap<File, string>())
+  async function attachment(file: FormDataEntryValue | null, current?: string) {
+    if (!(file instanceof File) || !file.size) return current ?? null
+    const path = uploads.current.get(file) ?? await upload(file)
+    uploads.current.set(file, path)
+    return path
+  }
+  return <form className="cu-form" onChange={() => setDirty(true)} onSubmit={async e => {
+    e.preventDefault()
+    if (action.busy) return
+    const fields = new FormData(e.currentTarget)
+    const value = (key: string) => String(fields.get(key) ?? '').trim()
+    if (row && status !== row.trangThai && !window.confirm(status === 'CONG_KHAI'
+      ? `Công khai “${value('ten')}” trên trang Khám phá?` : `Chuyển “${row.ten}” sang ${status === 'AN' ? 'trạng thái ẩn' : 'bản nháp'}? Khách sẽ không xem được trang này.`)) return
+    setBusy(true)
+    const result = await action.run(async () => {
+      if (!autoSlug && ['gan', 'danh-muc'].includes(slug)) throw Error('Đường dẫn này dành riêng cho hệ thống. Hãy nhập đường dẫn khác.')
+      if (!value('ten') || !value('tomTat') || !value('diaChi')) throw Error('Nhập đủ tên, địa chỉ và tóm tắt.')
+      const cover = await attachment(fields.get('cover'), row?.anhBiaPath)
+      const video = await attachment(fields.get('video'), fields.has('removeVideo') ? undefined : row?.videoPath)
+      const saved = await api<{diSanId: number}>('/quan-tri/di-san' + (row ? '/' + row.diSanId : ''), row ? 'PUT' : 'POST', {
+        ten: value('ten'), slug: autoSlug && !row ? (slug || 'di-san') : slug, tuTaoDuongDan:autoSlug && !row, trangThai: status, phienBan: row?.phienBan, diaChi: value('diaChi'),
+        tomTat: value('tomTat'), noiDung: value('noiDung') || null, viDo: +value('viDo'), kinhDo: +value('kinhDo'),
+        tinhThanhId: +value('tinh'), loaiDiSanId: +value('loai'), chuDeIds: fields.getAll('topic').map(Number),
+        giaVeThamKhao: numberOrNull(value('gia')), thoiLuongPhut: numberOrNull(value('minutes')),
+        banKinhCheckInM: +value('radius'), saiSoGpsToiDaM: +value('gps'), anhBiaPath: cover, videoPath: video,
+      })
+      return row?.diSanId ?? saved.diSanId
+    })
+    setBusy(false)
+    if (result) onSaved(result)
+  }}>
+    <fieldset disabled={action.busy}>
+      <legend>Thông tin cơ bản</legend>
+      <label>Tên di sản<input name="ten" required maxLength={200} defaultValue={row?.ten} onChange={e => { if (!custom) setSlug(slugify(e.target.value)) }}/></label>
+      {!autoSlug && <label>Đường dẫn trang di sản<input name="slug" value={slug} readOnly={!!row} onChange={e => { setCustom(!!e.target.value); setSlug(e.target.value) }} required maxLength={160} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" title="Chữ thường không dấu, số và dấu gạch nối"/></label>}
+      <div className="cu-pair">
+        <label>Tỉnh, thành phố<select name="tinh" required defaultValue={row?.tinhThanhId ?? ''}><option value="">Chọn tỉnh, thành phố</option>{catalog.tinhThanh.map(x => <option key={x.tinhThanhId} value={x.tinhThanhId}>{x.ten}</option>)}</select></label>
+        <label>Loại di sản<select name="loai" required defaultValue={row?.loaiDiSanId ?? ''}><option value="">Chọn loại di sản</option>{catalog.loaiDiSan.map(x => <option key={x.loaiDiSanId} value={x.loaiDiSanId}>{x.ten}</option>)}</select></label>
+      </div>
+      {!!catalog.chuDe.length && <div className="cu-topics" role="group" aria-label="Chủ đề"><strong>Chủ đề</strong>{catalog.chuDe.map(t => <label key={t.chuDeId}><input type="checkbox" name="topic" value={t.chuDeId} defaultChecked={data?.chuDeIds.includes(t.chuDeId)}/>{t.ten}</label>)}</div>}
+      <label>Tóm tắt<textarea name="tomTat" required maxLength={1000} rows={3} defaultValue={row?.tomTat}/></label>
+      <label>Lịch sử và thông tin chi tiết<textarea name="noiDung" maxLength={20000} rows={6} defaultValue={row?.noiDung}/><small>Dùng ## trước tiêu đề, **nội dung** cho chữ đậm và cách dòng giữa các đoạn.</small></label>
+      <h3>Vị trí và thông tin tham quan</h3>
+      <label>Địa chỉ<input name="diaChi" required maxLength={250} defaultValue={row?.diaChi}/></label>
+      <div className="cu-pair">
+        <label>Vĩ độ<input type="number" required step="any" min="-90" max="90" name="viDo" defaultValue={row?.viDo}/></label>
+        <label>Kinh độ<input type="number" required step="any" min="-180" max="180" name="kinhDo" defaultValue={row?.kinhDo}/></label>
+        <label>Giá vé tham khảo (đồng)<input name="gia" type="number" min="0" max="999999999999" step="0.01" defaultValue={row?.giaVeThamKhao} placeholder="Chưa có giá"/></label>
+        <label>Thời lượng (phút)<input name="minutes" type="number" min="1" max="1440" defaultValue={row?.thoiLuongPhut}/></label>
+        <label>Bán kính check-in (m)<input required name="radius" type="number" min="10" max="3000" defaultValue={row?.banKinhCheckInM ?? 150}/></label>
+        <label>Sai số GPS tối đa (m)<input required name="gps" type="number" min="5" max="500" defaultValue={row?.saiSoGpsToiDaM ?? 50}/></label>
+      </div>
+      <h3>Ảnh bìa và video</h3>
+      <label>{row?.anhBiaPath ? 'Thay ảnh bìa' : 'Thêm ảnh bìa'}<input type="file" name="cover" accept="image/jpeg,image/png,image/webp"/></label>
+      <label>{row?.videoPath ? 'Thay video' : 'Thêm video'}<input type="file" name="video" accept="video/mp4"/></label>
+      {row?.videoPath && <label className="check"><input type="checkbox" name="removeVideo"/> Gỡ video hiện tại</label>}
+      {row && <label>Trạng thái<select name="status" value={status} onChange={e => setStatus(e.target.value)}><option value="NHAP">Bản nháp</option><option value="CONG_KHAI">Công khai</option><option value="AN">Ẩn</option></select></label>}
+      <Feedback error={action.error}/>
+      <div className="mod-actions"><button className="button primary">{action.busy ? 'Đang lưu…' : !row ? 'Tạo bản nháp' : status === 'CONG_KHAI' && row.trangThai !== status ? 'Lưu và công khai' : 'Lưu hồ sơ'}</button>
+        <button className="button quiet" type="button" onClick={cancel}>Hủy</button></div>
+    </fieldset>
+  </form>
 }

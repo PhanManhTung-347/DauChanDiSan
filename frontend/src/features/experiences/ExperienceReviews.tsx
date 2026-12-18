@@ -2,31 +2,24 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api, ApiError, upload } from '../../shared/api'
 import { useAction, useResource } from '../../shared/hooks'
-import { Empty, Feedback, LoadState, MediaGallery } from '../../shared/ui'
-import { vnDateTime } from './bookingModel'
+import { Feedback, LoadState } from '../../shared/ui'
+import { PenLine, Star } from 'lucide-react'
+import { ReviewWall } from './ReviewWall'
 import { memberReviewState, reviewPayload } from './reviewModel'
-import type { Eligibility, OwnReview, PublicReview } from './reviewModel'
+import type { Eligibility, OwnReview } from './reviewModel'
 
 export function ExperienceReviews({ id, slug, member, sessionLoading }: { id: number; slug: string; member: boolean; sessionLoading: boolean }) {
-  const [page, setPage] = useState(1)
+  const [version, setVersion] = useState(0)
   const root = useRef<HTMLElement>(null), { hash } = useLocation()
   useEffect(() => { if (hash === '#danh-gia') root.current?.scrollIntoView() }, [hash, id])
   const endpoint = `/trai-nghiem/${id}/danh-gia`
-  const list = useResource<PublicReview[]>(`${endpoint}?trang=${page}`)
-  return <section className="surface block" id="danh-gia" ref={root}>
+  return <section className="surface block rv-section" id="danh-gia" ref={root}>
     <p className="eyebrow">SAU CHUYẾN ĐI</p><h2>Đánh giá của người tham gia</h2>
-    <LoadState {...list} retry={list.reload} />
-    {list.data?.length === 0 && <Empty title={page === 1 ? 'Chưa có đánh giá công khai.' : 'Đã hết đánh giá.'} />}
-    {list.data?.map((r, i) => <article className="record" key={`${r.taoLucUtc}:${i}`}>
-      <strong>{r.soSao}/5 sao</strong><small>{r.tenNguoiViet} · {vnDateTime(r.taoLucUtc)}</small>
-      {r.noiDung && <p className="exp-note">{r.noiDung}</p>}
-      <MediaGallery title={'Tệp đính kèm của ' + r.tenNguoiViet} items={[{ anhPath: r.anhPath ?? undefined }, { videoPath: r.videoPath ?? undefined }]} />
-    </article>)}
-    {(page > 1 || list.data?.length === 20) && <div className="pager">
-      <button className="button outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Trang trước</button><span>Trang {page}</span>
-      <button className="button outline" disabled={page >= 5000 || list.data?.length !== 20} onClick={() => setPage(page + 1)}>Trang sau</button></div>}
-    {sessionLoading ? <LoadState loading /> : member ? <MemberReview endpoint={endpoint} refreshPublic={() => { if (page === 1) list.reload(); else setPage(1) }} />
-      : <p><Link className="text-link" to="/dang-nhap" state={{ from: '/trai-nghiem/' + encodeURIComponent(slug) + '#danh-gia' }}>Đăng nhập để đánh giá</Link> sau khi vé được ghi nhận đã tham gia.</p>}
+    <ReviewWall key={`${id}/${version}`} endpoint={endpoint} />
+    <div className="rv-mine"><h3><PenLine size={19} /> Đánh giá của bạn</h3>
+      {sessionLoading ? <LoadState loading /> : member ? <MemberReview key={id} endpoint={endpoint} refreshPublic={() => setVersion(n => n + 1)} />
+        : <Link className="text-link" to="/dang-nhap" state={{ from: '/trai-nghiem/' + encodeURIComponent(slug) + '#danh-gia' }}>Đăng nhập để đánh giá</Link>}
+    </div>
   </section>
 }
 
@@ -44,8 +37,8 @@ function MemberReview({ endpoint, refreshPublic }: { endpoint: string; refreshPu
       refresh()
     }, message)
   }
-  return <div className="block"><h3>Đánh giá của bạn</h3><LoadState {...mine} retry={mine.reload} />
-    {state === 'not-attended' && <p>Chỉ vé ở trạng thái “Đã tham gia” mới mở quyền đánh giá. <Link className="text-link" to="/yeu-cau-tham-gia">Xem vé của tôi</Link></p>}
+  return <div><LoadState {...mine} retry={mine.reload} />
+    {state === 'not-attended' && <p>Bạn có thể viết đánh giá khi đối tác xác nhận bạn đã tham gia. <Link className="text-link" to="/yeu-cau-tham-gia">Xem vé của tôi</Link></p>}
     {state === 'hidden' && <p>Đánh giá của bạn đang được quản trị viên ẩn. Đánh giá không hiển thị công khai và không thể sửa hoặc xóa.</p>}
     {(state === 'edit' || state === 'create') && mine.data && <ReviewEditor key={revision} old={mine.data.danhGia} busy={action.busy}
       save={f => change(async () => api(endpoint, 'PUT', await reviewPayload(f, mine.data!.danhGia, upload)), 'Đã lưu đánh giá.')}
@@ -56,9 +49,14 @@ function MemberReview({ endpoint, refreshPublic }: { endpoint: string; refreshPu
 
 function ReviewEditor({ old, busy, save, remove }: { old: OwnReview | null; busy: boolean; save: (f: FormData) => Promise<void>; remove: () => Promise<void> }) {
   const [confirm, setConfirm] = useState(false)
+  const [stars, setStars] = useState(old?.soSao ?? 0)
   return <><form className="form-stack" onSubmit={e => { e.preventDefault(); if (!busy) void save(new FormData(e.currentTarget)) }}>
-    <label>Điểm đánh giá<select name="soSao" defaultValue={old?.soSao ?? ''} required><option value="" disabled>Chọn số sao</option>
-      {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} sao</option>)}</select></label>
+    <fieldset className="rv-picker" disabled={busy}><legend>Trải nghiệm của bạn thế nào?</legend>
+      {[1, 2, 3, 4, 5].map(n => <label key={n}>
+        <input type="radio" name="soSao" required value={n} checked={stars === n} onChange={() => setStars(n)} aria-label={`${n} sao`} />
+        <Star size={27} fill={stars >= n ? 'currentColor' : 'none'} strokeWidth={1.5} />
+      </label>)}<span>{['Chọn số sao', 'Rất không hài lòng', 'Không hài lòng', 'Bình thường', 'Hài lòng', 'Rất hài lòng'][stars]}</span>
+    </fieldset>
     <label>Nhận xét (không bắt buộc)<textarea name="noiDung" rows={3} maxLength={1000} defaultValue={old?.noiDung ?? ''} /></label>
     <details><summary>Ảnh và video đính kèm</summary><p className="exp-hint">Mỗi tệp tối đa 32 MiB. Để trống để giữ tệp hiện tại.</p>
       <div className="form-grid"><label>{old?.anhPath ? 'Thay ảnh' : 'Thêm ảnh'}<input type="file" name="anhPath" accept="image/jpeg,image/png,image/webp" /></label>

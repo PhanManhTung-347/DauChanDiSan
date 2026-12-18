@@ -54,7 +54,7 @@ public sealed partial class TripAssistantService
                 .OrderBy(x=>x.Price*Math.Ceiling((decimal)people.Value/x.Capacity!.Value)).ThenBy(x=>x.Id).FirstOrDefault();
             if(hotel is null)return "Chưa có chỗ nghỉ khác cùng khu vực có đủ giá và sức chứa.";
             revised[index]=old with { DichVuId=hotel.Id, DonGiaVnd=hotel.Price,
-                SoLuongTinhGia=(int)Math.Ceiling((decimal)people.Value/hotel.Capacity!.Value),DonViTinhGia="PHONG_DEM",GhiChu=hotel.DisplayName };
+                SoLuongTinhGia=(int)Math.Ceiling((decimal)people.Value/hotel.Capacity!.Value),DonViTinhGia="PHONG_DEM",GhiChu=hotel.Name };
         }
         else return "Mình hỗ trợ bỏ một bữa ăn, bỏ chỗ nghỉ hoặc đổi chỗ nghỉ theo ngày. Hãy chọn một thao tác.";
         if(revised.Count==0)return "Thao tác này sẽ xóa điểm cuối cùng. Hãy giữ ít nhất một điểm để lưu lịch.";

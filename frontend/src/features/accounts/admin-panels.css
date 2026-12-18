@@ -65,6 +65,9 @@
 .admin-shell .admin-filter-result { display: block; margin-top: 7px; }
 .admin-shell .admin-empty-copy { padding: 12px; margin: 0; background: #f7f9fd; border: 1px dashed #d3deed; border-radius: 7px; }
 .admin-shell .admin-identity { display: grid; gap: 3px; justify-items: start; }
+.admin-member { display: flex; gap: 10px; align-items: center; }
+.admin-member .avatar { width: 40px; height: 40px; flex: none; }
+.admin-member .admin-identity { min-width: 0; overflow-wrap: anywhere; }
 .admin-shell .admin-responsive-table { min-width: 0; }
 .admin-shell .admin-responsive-table td small { display: block; color: #53657e; }
 .admin-shell .admin-account-table .check { min-height: 42px; }
@@ -72,6 +75,10 @@
 .admin-shell .admin-page .button.admin-danger { color: #973740; border-color: #ebd1d5; }
 .admin-shell .admin-page .button.admin-danger:hover { background: #fff1f2; }
 .admin-shell .admin-page .button:disabled { opacity: .6; }
+.admin-shell .admin-revoke-dialog { width: min(30rem, 92vw); max-height: 90dvh; margin: auto; color: var(--ink); }
+.admin-shell .admin-revoke-dialog::backdrop { background: #17243b80; }
+.admin-shell .admin-revoke-dialog .admin-note { margin-bottom: 0; background: #fff2f0; color: #8c3440; }
+.admin-shell .admin-revoke-dialog .admin-actions { justify-content: flex-end; }
 .admin-shell .admin-pagination, .admin-shell .admin-pagination > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .admin-shell .admin-pagination { margin-top: 18px; border-top: 1px solid #e2e9f2; padding-top: 14px; color: #40546f; font-size: .75rem; font-variant-numeric: tabular-nums; }
 .admin-shell .admin-result-count { color: #52657d; }

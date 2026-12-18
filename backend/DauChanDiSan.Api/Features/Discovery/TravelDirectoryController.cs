@@ -21,7 +21,7 @@ public sealed class TravelDirectoryController(SqlProcedures sql, IWebHostEnviron
         AND (@Demo = 1 OR d.LaDuLieuDemo = 0)
         """;
 
-    private const string Listing = """
+    internal const string Listing = """
         SELECT d.DichVuId, d.Slug, d.Loai, d.Ten, d.DiaChi, d.MoTa,
                d.TinhThanhId, t.Ten AS TinhThanh, d.KhuVuc, d.ViDo, d.KinhDo, d.SucChuaPhong,
                d.LaDuLieuDemo, a.AnhPath AS AnhBia,

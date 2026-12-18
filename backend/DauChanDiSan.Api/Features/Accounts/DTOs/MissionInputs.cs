@@ -5,7 +5,7 @@ namespace DauChanDiSan.Api.Features.Accounts.DTOs;
 
 public sealed record MissionInput([Required, OneOf("QUIZ", "DEM_DI_SAN")] string Loai, [Required, StringLength(160)] string Ten,
     [Required, StringLength(800)] string MoTa, int? HuyHieuId, int? DiSanId, int? LoaiDiSanId,
-    [Range(1, 500)] short? SoDiSanCanDat, DateTimeOffset BatDauUtc, DateTimeOffset? KetThucUtc) : IValidatableObject
+    [Range(1, 500)] short? SoDiSanCanDat, DateTimeOffset BatDauUtc, DateTimeOffset? KetThucUtc, [StringLength(64)] string? PhienBan = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
@@ -29,5 +29,5 @@ public sealed record QuestionInput([Range(1, short.MaxValue)] short ThuTu,
 }
 public sealed record AnswerInput([Required, StringLength(400)] string NoiDung, bool Dung);
 public sealed record QuizSubmission([Range(1, int.MaxValue)] int LuaChonId);
-public sealed record BadgeInput([Required, StringLength(40)] string Ma,
+public sealed record BadgeInput([StringLength(40)] string? Ma,
     [Required, StringLength(120)] string Ten, [StringLength(500)] string? MoTa, [StringLength(450)] string? AnhPath);

@@ -76,6 +76,7 @@ export function ExperienceBooking({ experience, slots, reload }: Props) {
       <p>{receipt.time} (giờ Việt Nam)<br />{receipt.soNguoi} khách · Tạm tính: {receipt.donGiaDuKien == null ? 'Liên hệ đối tác' : money(receipt.donGiaDuKien * receipt.soNguoi)}</p>
       <p>Theo dõi phản hồi của đối tác hoặc hủy trước giờ bắt đầu trong mục Vé trải nghiệm.</p>
       <Link className="button primary" to="/yeu-cau-tham-gia">Xem vé trải nghiệm của tôi</Link>
+      <small>Đặt chỗ chưa cộng điểm. Sau khi đối tác xác nhận bạn đã tham gia, hãy xem <Link className="text-link" to="/ho-chieu">hộ chiếu di sản</Link>.</small>
     </div> : <>
       <p className="exp-hint exp-booking-hint"><CalendarDays size={17} aria-hidden="true" /><span>Giờ Việt Nam (UTC+7). Chỗ chỉ được giữ khi đối tác xác nhận.</span></p>
       {!slots.length ? <Empty title="Chưa có lịch mở sắp tới." /> : !review ? <form className="form-stack" onSubmit={e => { e.preventDefault(); if (profile && valid) setReview(true) }}>

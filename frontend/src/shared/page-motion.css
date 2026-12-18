@@ -1,0 +1,30 @@
+@keyframes page-lift {
+  from { opacity: 0; translate: 0 20px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-group nav a, .member-bar a { transition: color .2s ease, background-color .2s ease; }
+  .text-link svg, .place-link svg, .td-card-footer > svg { transition: translate .24s ease; }
+  .text-link:hover svg, .place-card:hover .place-link svg, .td-card:hover .td-card-footer > svg { translate: 4px 0; }
+  .experience-card .experience-photo { overflow: hidden; }
+  :is(.place-card .place-cover, .experience-card .experience-photo, .td-cover, .td-hero-photo) img:not([src$='.svg']) {
+    animation: travel-pan 10s ease-in-out infinite alternate paused;
+    transition: transform .85s cubic-bezier(.22,.75,.24,1);
+  }
+  :is(.place-card .place-cover, .experience-card .experience-photo, .td-cover, .td-hero-photo) img.photo-in-view:not([src$='.svg']) {
+    animation-play-state: running;
+  }
+  :is(.explore-card, .fav-card-host, .experience-card, .td-card):nth-child(even) :is(.place-cover, .experience-photo, .td-cover) img {
+    animation-direction: alternate-reverse;
+    animation-duration: 12s;
+  }
+  @keyframes travel-pan {
+    from { scale: 1.025; translate: -.8% .45%; }
+    to { scale: 1.11; translate: 1.8% -1.2%; }
+  }
+  @media (hover: hover) {
+    :is(.place-card, .experience-card, .td-card, .td-hero-photo):hover img.photo-in-view:not([src$='.svg']) { transform: scale(1.035); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

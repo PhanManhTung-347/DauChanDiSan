@@ -46,6 +46,7 @@ public static class BackendExtensions
         services.AddScoped<LocalIntentService>();
 
         services.AddSingleton<FirebaseIdentity>();
+        services.AddSingleton<IAccountProvisioner>(provider => provider.GetRequiredService<FirebaseIdentity>());
         services.AddSingleton<FirebaseStorage>();
         services.AddSingleton<MediaStorage>();
         services.AddHttpClient<IAssistantProvider, GeminiClient>(client =>

@@ -37,6 +37,27 @@
   opacity: .15;
 }
 .experience-detail-heading { flex: 1 1 24rem; min-width: 0; }
+.experience-detail-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+}
+.experience-detail-fav {
+  border-color: rgba(255, 248, 235, 0.45);
+  background: rgba(255, 248, 235, 0.12);
+  color: #fff8eb;
+}
+.experience-detail-fav:hover:not(:disabled) {
+  background: rgba(255, 248, 235, 0.22);
+  border-color: #fff8eb;
+  color: #fff8eb;
+}
+.experience-detail-fav.is-saved {
+  background: #fffcf7;
+  border-color: #fffcf7;
+  color: #931f36;
+}
 .experience-detail-kicker {
   display: flex;
   align-items: center;

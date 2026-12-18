@@ -1,79 +1,136 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ArrowUpRight, MapPin, PencilLine, Plus, Search } from 'lucide-react'
+import { qs } from '../../shared/api'
+import { money } from '../../shared/format'
+import { useResource } from '../../shared/hooks'
+import { Pager } from '../../shared/Pager'
+import { Cover, Empty, Feedback, LoadState, ProtectedPhoto, Status } from '../../shared/ui'
+import type { Catalog, Heritage, HeritageDetail, Page } from '../../shared/types'
+import { StoryText } from './HeritageReading'
 import { HeritageStudio } from './HeritageStudio'
 import { HeritageAlbum } from './HeritageAlbum'
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { api, qs, upload } from '../../shared/api'
-import { useAction, useResource } from '../../shared/hooks'
-import { Empty, Feedback, LoadState, PageTitle, Status } from '../../shared/ui'
-import type { Heritage, Page } from '../../shared/types'
-import { Stars } from './HeritageReading'
+import { Hours, Sources, Reviews } from './CultureSections'
+import './moderation.css'
+import './culture.css'
 
-type Entry = Heritage & { trangThai: string; banKinhCheckInM: number; saiSoGpsToiDaM: number }
-type Review = { nguoiDungId: number; soSao: number; noiDung?: string; congKhai: boolean }
+export type Entry = Heritage & { trangThai: string; phienBan: string; giaVeThamKhao?: number; thoiLuongPhut?: number }
+export type RecordData = Omit<HeritageDetail, 'diSan' | 'tuLieu'> & {
+  diSan: Entry; chuDeIds: number[]; tuLieu: (HeritageDetail['tuLieu'][number] & { congKhai: boolean; nguoiDuyetId?: number })[]
+}
+const tabs = ['Hồ sơ', 'Giờ tham quan', 'Thư viện', 'Tư liệu', 'Đánh giá'] as const
+type Section = typeof tabs[number] | 'Sửa'
+const endpoint = '/quan-tri/di-san'
+
+function Portrait({ row }: { row: Entry }) {
+  return row.trangThai !== 'CONG_KHAI' && row.anhBiaPath?.startsWith('users/')
+    ? <ProtectedPhoto path={row.anhBiaPath} alt="" /> : <Cover slug={row.slug} path={row.anhBiaPath} alt="" />
+}
 
 export function CultureCatalog() {
-  const [page,setPage]=useState(1), [selected,setSelected]=useState<number>()
-  const list=useResource<Page<Entry>>('/quan-tri/di-san'+qs({trang:page}))
-  const [revision,bump]=useState(0)
-  const refresh=()=>{list.reload();bump(v=>v+1)}
-  const place=list.data?.muc.find(x=>x.diSanId===selected)
-  return <><PageTitle eyebrow="BAN VĂN HÓA" title="Biên tập di sản" text="Chỉnh hồ sơ, bổ sung ảnh và xử lý đánh giá." >
-      <Link className="button outline" to="/kiem-duyet?trangThai=CHO_DUYET">Duyệt đóng góp của thành viên</Link>
-    </PageTitle>
-    <div className="culture-layout"><section className="surface"><h2>Hồ sơ di sản</h2><button onClick={()=>setSelected(0)}>Tạo di sản</button><LoadState {...list} retry={list.reload} />
-      {list.data?.muc.map(x=><button key={x.diSanId} className={selected===x.diSanId?'queue-row selected':'queue-row'} onClick={()=>setSelected(x.diSanId)}>
-        <span>{x.ten}</span><Status value={x.trangThai} /></button>)}
-      {!!list.data && list.data.tong>30 && <div className="pager"><button className="button quiet" disabled={page===1} onClick={()=>{setPage(page-1);setSelected(undefined)}}>Trước</button>
-        <span>Trang {page}</span><button className="button quiet" disabled={page*30>=list.data.tong} onClick={()=>{setPage(page+1);setSelected(undefined)}}>Sau</button></div>}
-    </section><div className="article-stack">{selected!==undefined && <HeritageStudio key={selected+'-'+revision} id={selected||undefined} onSaved={()=>{refresh();if(!selected)setSelected(undefined)}}/>}{place ? <Editor key={place.diSanId} place={place} reload={refresh} /> : selected===0 ? null : <Empty title="Chọn di sản để biên tập." />}</div></div>
-  </>
-}
-function Editor({place,reload}:{place:Entry;reload:()=>void}) {
-  const endpoint='/quan-tri/di-san/'+place.diSanId
-  const [page,setPage]=useState(1)
-  const reviews=useResource<Page<Review>>(endpoint+'/danh-gia'+qs({trang:page}))
-  const action=useAction(), reviewAction=useAction()
-  return <>
-    <section className="surface"><h2>{place.ten}</h2>
-      {place.trangThai === 'CONG_KHAI' && <p><Link className="text-link" to={'/di-san/'+encodeURIComponent(place.slug)} target="_blank" rel="noreferrer">Xem hồ sơ công khai (tab mới)</Link></p>}
-      <form className="form-stack" onSubmit={e=>{
-        e.preventDefault();const form=e.currentTarget,f=new FormData(form)
-        void action.run(async()=>{
-          const cover=f.get('cover'),video=f.get('video')
-          const anhBiaPath=cover instanceof File && cover.size?await upload(cover):place.anhBiaPath
-          const videoPath=video instanceof File && video.size?await upload(video):f.has('removeVideo')?null:place.videoPath
-          await api(endpoint,'PUT',{...place,ten:f.get('ten'),tomTat:f.get('tomTat'),noiDung:f.get('noiDung'),diaChi:f.get('diaChi'),
-            viDo:Number(f.get('viDo')),kinhDo:Number(f.get('kinhDo')),trangThai:f.get('status'),anhBiaPath,videoPath})
-          for(const name of ['cover','video']) {const input=form.elements.namedItem(name);if(input instanceof HTMLInputElement) input.value=''}
-          reload()
-        },'Đã cập nhật di sản.')
-      }}>
-        <label>Tên di sản<input name="ten" defaultValue={place.ten} maxLength={200} required /></label>
-        <label>Địa chỉ<input name="diaChi" defaultValue={place.diaChi} maxLength={250} required /></label>
-        <div className="form-grid"><label>Vĩ độ<input type="number" step="any" min="-90" max="90" name="viDo" defaultValue={place.viDo} required /></label>
-          <label>Kinh độ<input type="number" step="any" min="-180" max="180" name="kinhDo" defaultValue={place.kinhDo} required /></label></div>
-        <label>Tóm tắt<textarea name="tomTat" rows={3} defaultValue={place.tomTat} maxLength={1000} required /></label>
-        <label>Lịch sử và thông tin chi tiết<textarea name="noiDung" rows={9} defaultValue={place.noiDung} maxLength={20000} />
-          <small>Dùng ## trước tiêu đề, **nội dung** cho chữ đậm và cách dòng giữa các đoạn.</small></label>
-        <div className="form-grid"><label>Thay ảnh bìa<input type="file" name="cover" accept="image/jpeg,image/png,image/webp" /></label>
-          <label>Thay hoặc thêm video<input type="file" name="video" accept="video/mp4" /></label></div>
-        {place.videoPath && <label className="check"><input type="checkbox" name="removeVideo" /> Gỡ video hiện tại</label>}
-        <label>Trạng thái<select name="status" defaultValue={place.trangThai}><option value="NHAP">Bản nháp</option><option value="CONG_KHAI">Công khai</option><option value="AN">Ẩn</option></select></label>
-        <button className="button primary" disabled={action.busy}>Lưu hồ sơ di sản</button>
-      </form>
-      <Feedback error={action.error} message={action.message} />
-    </section>
-    <HeritageAlbum id={place.diSanId}/>
-    <section className="surface"><h2>Kiểm duyệt đánh giá</h2><p>Gỡ khỏi trang công khai đối với nhận xét xúc phạm, spam hoặc vi phạm quy tắc cộng đồng.</p>
-      <LoadState {...reviews} retry={reviews.reload} /><Feedback error={reviewAction.error} message={reviewAction.message} />
-      {reviews.data?.tong===0 && <Empty title="Chưa có đánh giá." />}
-      {reviews.data?.muc.map(x=><article className="record" key={x.nguoiDungId}><div className="inline"><strong>Thành viên #{x.nguoiDungId}</strong>
-        <Stars value={x.soSao} /><Status value={x.congKhai?'CONG_KHAI':'AN'} /></div><p>{x.noiDung}</p>
-        <button className="button outline" disabled={reviewAction.busy} onClick={()=>void reviewAction.run(async()=>{
-          await api(endpoint+'/danh-gia/'+x.nguoiDungId+'/cong-khai','PUT',{congKhai:!x.congKhai});reviews.reload()
-        },x.congKhai?'Đã gỡ khỏi trang công khai.':'Đã khôi phục đánh giá.')}>{x.congKhai?'Gỡ đánh giá khỏi trang':'Khôi phục đánh giá'}</button></article>)}
-      {!!reviews.data && reviews.data.tong>20 && <div className="pager"><button className="button outline" disabled={page===1} onClick={()=>setPage(page-1)}>Trước</button>
-        <span>Trang {page}</span><button className="button outline" disabled={page*20>=reviews.data.tong} onClick={()=>setPage(page+1)}>Sau</button></div>}
-    </section>
-  </>
+  const [page, setPage] = useState(1)
+  const [filter, setFilter] = useState('')
+  const [params] = useSearchParams()
+  const [search, setSearch] = useState(params.get('q') ?? '')
+  const [selected, select] = useState<number | undefined>(() => Number(params.get('id')) || undefined)
+  const [section, setSection] = useState<Section>('Hồ sơ')
+  const [notice, setNotice] = useState('')
+  const [dirty, setDirty] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const panel = useRef<HTMLElement>(null)
+  const catalog = useResource<Catalog>('/di-san/danh-muc')
+  const list = useResource<Page<Entry>>(endpoint + qs({ trang: page, q: search.trim(), trangThai: filter }))
+  const id = selected ?? list.data?.muc[0]?.diSanId
+  const detail = useResource<RecordData>(id ? `${endpoint}/${id}` : null)
+  const data = detail.data, row = data?.diSan
+  const province = (entry: Entry) => catalog.data?.tinhThanh.find(x => x.tinhThanhId === entry.tinhThanhId)?.ten
+  useEffect(() => {
+    if (!dirty && !busy) return
+    const guard = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [dirty, busy])
+
+  function canLeave() {
+    if (busy || (dirty && !window.confirm('Bạn có thay đổi chưa lưu. Bỏ thay đổi và tiếp tục?'))) return false
+    setDirty(false); setNotice('')
+    return true
+  }
+  function reset() { select(undefined); setPage(1); setSection('Hồ sơ') }
+  function focusPanel() {
+    requestAnimationFrame(() => {
+      const el = panel.current
+      if (el && (innerWidth <= 800 || el.getBoundingClientRect().top < 0)) el.scrollIntoView({ block: 'start' })
+    })
+  }
+  function open(next: number) {
+    if (!canLeave()) return
+    select(next); setSection(next ? 'Hồ sơ' : 'Sửa'); focusPanel()
+  }
+  function saved(key: number) {
+    setDirty(false); reset(); setFilter(''); setSearch(''); select(key)
+    list.reload(); detail.reload(); focusPanel()
+    setNotice(id ? 'Đã lưu hồ sơ di sản.' : 'Đã tạo bản nháp. Kiểm tra hồ sơ trước khi công khai.')
+  }
+  return <div className="ct-mod-page culture">
+    <header className="mod-heading"><h1>Di sản và đánh giá</h1>
+      <button className="button primary" disabled={busy || id === 0} onClick={() => open(0)}><Plus size={17}/> Tạo di sản</button>
+    </header>
+    <LoadState {...catalog} retry={catalog.reload}/>
+    <div className="mod-grid">
+      <section className="mod-inbox" aria-label="Danh sách di sản">
+        <div className="cu-filters">
+          <label><Search size={17}/><input type="search" aria-label="Tìm di sản" placeholder="Tìm tên di sản…" value={search} disabled={busy}
+            onChange={e => { if (canLeave()) { reset(); setSearch(e.target.value) } }}/></label>
+          <div><select aria-label="Lọc trạng thái" value={filter} disabled={busy} onChange={e => { if (canLeave()) { reset(); setFilter(e.target.value) } }}>
+            <option value="">Tất cả trạng thái</option><option value="CONG_KHAI">Công khai</option><option value="NHAP">Bản nháp</option><option value="AN">Đang ẩn</option>
+          </select>{list.data && <small>{list.data.tong} hồ sơ</small>}</div>
+        </div>
+        <LoadState {...list} retry={list.reload}/>
+        <div className="mod-list">
+          {list.data?.muc.map(x => <button key={x.diSanId} className="mod-row cu-row" aria-pressed={x.diSanId === id} disabled={busy} onClick={() => x.diSanId === id ? focusPanel() : open(x.diSanId)}>
+            <Portrait row={x}/><span><strong>{x.ten}</strong><small>{province(x)}<Status value={x.trangThai}/></small></span>
+          </button>)}
+        </div>
+        {list.data && <Pager page={page} total={list.data.tong} size={list.data.kichThuoc} label="Phân trang di sản" change={p => { if (canLeave()) { reset(); setPage(p) } }}/>}
+      </section>
+      <section className="mod-detail cu-panel" aria-label="Hồ sơ di sản" ref={panel}>
+        <Feedback message={notice}/>
+        <LoadState {...detail} retry={detail.reload}/>
+        {list.data?.tong === 0 && id === undefined && <Empty title="Không tìm thấy di sản phù hợp."><button className="button quiet" onClick={() => { setSearch(''); setFilter(''); reset() }}>Xóa bộ lọc</button></Empty>}
+        {id === 0 && <h2>Tạo bản nháp di sản</h2>}
+        {data && row && <>
+          <div className="cu-summary">
+            <div className="mod-meta"><Status value={row.trangThai}/>
+              {row.trangThai === 'CONG_KHAI' && <Link className="text-link" to={`/di-san/${row.slug}`} target="_blank" rel="noreferrer">Xem trang công khai <ArrowUpRight size={15}/></Link>}
+            </div>
+            <h2>{row.ten}</h2><p><MapPin size={15}/>{province(row)} · {catalog.data?.loaiDiSan.find(x => x.loaiDiSanId === row.loaiDiSanId)?.ten}</p>
+          </div>
+          <nav className="cu-tabs" aria-label="Mục biên tập">{tabs.map(t => <button key={t} aria-pressed={section === t || (section === 'Sửa' && t === 'Hồ sơ')} disabled={busy}
+            onClick={() => { if (t !== section && canLeave()) setSection(t) }}>{t}</button>)}</nav>
+          {section === 'Hồ sơ' && <>
+            <div className="cu-cover"><Portrait row={row}/></div>
+            <div className="cu-line"><h3>Thông tin di sản</h3><button className="button outline" onClick={() => { setNotice(''); setSection('Sửa') }}><PencilLine size={15}/> Chỉnh sửa</button></div>
+            <p>{row.tomTat}</p>
+            <dl className="cu-facts">
+              <div><dt>Vé tham khảo</dt><dd>{row.giaVeThamKhao == null ? 'Chưa có giá' : money(row.giaVeThamKhao)}</dd></div>
+              <div><dt>Thời lượng</dt><dd>{row.thoiLuongPhut ? `${row.thoiLuongPhut} phút` : 'Chưa có'}</dd></div>
+              <div><dt>Bán kính check-in</dt><dd>{row.banKinhCheckInM} m</dd></div>
+              <div><dt>Sai số GPS</dt><dd>{row.saiSoGpsToiDaM} m</dd></div>
+            </dl>
+            <p><strong>Địa chỉ:</strong> {row.diaChi}</p>
+            <a className="text-link" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${row.viDo}&mlon=${row.kinhDo}#map=17/${row.viDo}/${row.kinhDo}`}>Xem vị trí · {row.viDo}, {row.kinhDo} <ArrowUpRight size={14}/></a>
+            {!!data.chuDeIds.length && <p><strong>Chủ đề:</strong> {catalog.data?.chuDe.filter(t => data.chuDeIds.includes(t.chuDeId)).map(t => t.ten).join(', ')}</p>}
+            {row.noiDung && <details><summary>Đọc nội dung chi tiết</summary><StoryText text={row.noiDung}/></details>}
+          </>}
+          {section === 'Giờ tham quan' && <Hours key={id} data={data} reload={detail.reload}/>}
+          {section === 'Tư liệu' && <Sources key={id} data={data} reload={detail.reload}/>}
+          {section === 'Thư viện' && <HeritageAlbum key={id} id={row.diSanId}/>}
+          {section === 'Đánh giá' && <Reviews key={id} id={row.diSanId}/>}
+        </>}
+        {section === 'Sửa' && catalog.data && (id === 0 || data) && <HeritageStudio key={id} data={data} catalog={catalog.data} onSaved={saved}
+          setDirty={setDirty} setBusy={setBusy} cancel={() => { if (canLeave()) { if (!id) select(undefined); else detail.reload(); setSection('Hồ sơ') } }}/>}
+      </section>
+    </div>
+  </div>
 }

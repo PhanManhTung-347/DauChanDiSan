@@ -72,6 +72,7 @@ public sealed class ServiceCatalogController(SqlProcedures sql, IWebHostEnvironm
     public async Task<IActionResult> SaveItem(int id, int? item, PriceItemInput f, CancellationToken ct)
     {
         if (f.AnhPath is not null) ValidateAsset(f.AnhPath);
+        var code = string.IsNullOrWhiteSpace(f.MaMuc) ? (item.HasValue ? null : AdministrativeCode.Create(f.Ten)) : f.MaMuc.Trim();
         if (f.GiaVnd is decimal price && decimal.Truncate(price) != price)
             throw ApiFault.Invalid("Giá phải là số nguyên đồng.");
         var rows = await sql.QueryAsync("""
@@ -83,13 +84,13 @@ public sealed class ServiceCatalogController(SqlProcedures sql, IWebHostEnvironm
                 INSERT dbo.DichVuBangGiaMuc(DichVuId,MaMuc,LoaiMuc,Nhom,Ten,MoTa,GiaVnd,SucChua,AnhPath,ThuTu,HoatDong)
                 OUTPUT inserted.MucId SELECT @Id,@Code,@Type,@Group,@Name,@Description,@Price,@Capacity,@Path,@Pos,@Active
                 WHERE @Type IS NOT NULL;
-            ELSE UPDATE dbo.DichVuBangGiaMuc SET MaMuc=@Code,Ten=@Name,GiaVnd=@Price,ThuTu=@Pos,HoatDong=@Active,
+            ELSE UPDATE dbo.DichVuBangGiaMuc SET MaMuc=COALESCE(@Code,MaMuc),Ten=@Name,GiaVnd=@Price,ThuTu=@Pos,HoatDong=@Active,
                 Nhom=CASE WHEN @HasGroup=1 THEN @Group ELSE Nhom END,
                 MoTa=CASE WHEN @HasDescription=1 THEN @Description ELSE MoTa END,
                 SucChua=CASE WHEN @HasCapacity=1 THEN @Capacity ELSE SucChua END,
                 AnhPath=CASE WHEN @HasPath=1 THEN @Path ELSE AnhPath END
                 OUTPUT inserted.MucId WHERE DichVuId=@Id AND MucId=@Item AND LoaiMuc=@Type;
-            """, ct, ("Id", id), ("Item", item), ("Code", f.MaMuc), ("Name", f.Ten), ("Price", f.GiaVnd), ("Pos", f.ThuTu), ("Active", f.HoatDong),
+            """, ct, ("Id", id), ("Item", item), ("Code", code), ("Name", f.Ten), ("Price", f.GiaVnd), ("Pos", f.ThuTu), ("Active", f.HoatDong),
             ("Group", f.Nhom), ("Description", f.MoTa), ("Capacity", f.SucChua), ("Path", f.AnhPath),
             ("HasGroup", f.HasGroup), ("HasDescription", f.HasDescription), ("HasCapacity", f.HasCapacity), ("HasPath", f.HasPath));
         if (rows.FirstOrDefault()?.ContainsKey("Error") == true) throw ApiFault.Invalid("Món ăn không có sức chứa phòng.");
@@ -100,7 +101,7 @@ public sealed class ServiceCatalogController(SqlProcedures sql, IWebHostEnvironm
 public sealed record PhotoInput([Required, StringLength(400)] string AnhPath, [StringLength(200)] string? ChuThich,
     [Range(1, 32767)] short ThuTu, bool HoatDong);
 
-public sealed record PriceItemInput([Required, StringLength(40)] string MaMuc, [Required, StringLength(160)] string Ten,
+public sealed record PriceItemInput([StringLength(40)] string? MaMuc, [Required, StringLength(160)] string Ten,
     [Range(typeof(decimal), "0", "99999999999999")] decimal? GiaVnd, [Range(1, 32767)] short ThuTu, bool HoatDong)
 {
     // A legacy PUT doesn't send these fields. Distinguish omission from an intentional null.

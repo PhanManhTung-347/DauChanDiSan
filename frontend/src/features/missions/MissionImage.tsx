@@ -19,12 +19,12 @@ export function MissionImage({ mission, catalog }: { mission: Mission; catalog?:
 
   const slug = place?.slug ?? slugBaiDoc ?? ''
   let path = place?.anhBiaPath ?? (slug === 'my-home-demo-thanh-khe' ? compass : undefined)
-  let caption = slug === 'my-home-demo-thanh-khe' ? 'My Home [DEMO] · Điểm xuất phát minh họa'
+  let caption = slug === 'my-home-demo-thanh-khe' ? 'Điểm xuất phát · Thanh Khê'
     : place?.ten ?? (slugBaiDoc ? 'Câu chuyện di sản' : 'Di sản liên quan')
   if (!slugBaiDoc && diSanId == null) {
     if (missionKind(mission) === 'checkin') {
       path = '/images/di-san/my-son-bcd.webp'
-      caption = 'Mỹ Sơn · Ảnh minh họa, không phải điểm bắt buộc'
+      caption = 'Mỹ Sơn · Bạn có thể chọn di sản khác'
     } else {
       path = compass
       caption = 'Thử thách kiến thức di sản'

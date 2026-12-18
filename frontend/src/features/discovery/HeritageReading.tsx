@@ -60,23 +60,24 @@ export function VisitorReviews({ id, slug }: { id: number; slug: string }) {
   </section>
 }
 
-type Quiz = { diemThuong: number; daNhanDiem: boolean; tenHuyHieu?: string; daNhanHuyHieu: boolean; soDaDat: number;
+type Quiz = { daNhanDiem: boolean; tenHuyHieu?: string; daNhanHuyHieu: boolean; soDaDat: number;
   cauHoi: { cauHoiId: number; noiDung: string; luaChon: { luaChonId: number; noiDung: string }[] }[] }
 type Grade = { soDung: number; tong: number; dat: boolean; diemCong: number; huyHieuMoi: boolean;
   chiTiet: { cauHoiId: number; luaChonId: number; dung: boolean; giaiThich?: string }[] }
-export function OptionalQuiz({ id, slug }: { id: number; slug: string }) {
+type QuizProps = { id: number; slug: string; onPassed: () => void }
+export function OptionalQuiz(props: QuizProps) {
   const { profile } = useSession()
-  return <ReadingQuiz key={`${id}-${profile?.nguoiDungId ?? 'guest'}`} id={id} slug={slug} member={!!profile} />
+  return <ReadingQuiz key={`${props.id}-${profile?.nguoiDungId ?? 'guest'}`} {...props} member={!!profile} />
 }
-function ReadingQuiz({ id, slug, member }: { id: number; slug: string; member: boolean }) {
+function ReadingQuiz({ id, slug, member, onPassed }: QuizProps & { member: boolean }) {
   const endpoint = `/di-san/${id}/bai-kiem-tra`
   const quiz = useResource<Quiz>(endpoint), action = useAction()
   const [grade,setGrade] = useState<Grade>()
   if (quiz.data?.cauHoi.length === 0) return null
   return <section className="surface article-section quiz-section" id="bai-kiem-tra"><p className="eyebrow"><BookOpen size={16} /> TỰ CHỌN</p>
     <h2>Thử nhớ câu chuyện</h2><LoadState {...quiz} retry={quiz.reload} />
-    {quiz.data && <><p>Bạn có thể bỏ qua. Trong một lượt, trả lời đúng ít nhất {Math.ceil(quiz.data.cauHoi.length * 2 / 3)}/{quiz.data.cauHoi.length} câu để nhận <strong>{quiz.data.diemThuong} điểm di sản</strong> lần đầu.</p>
-      {quiz.data.daNhanDiem && <span className="badge">Đã nhận điểm cho di sản này</span>}
+    {quiz.data && <><p>Trả lời đúng ít nhất {Math.ceil(quiz.data.cauHoi.length * 2 / 3)}/{quiz.data.cauHoi.length} câu trong một lượt để đạt. Lần đầu đạt tại di sản này, bạn nhận <strong>10 điểm di sản</strong>.</p>
+      {quiz.data.daNhanDiem && <Link className="text-link" to="/ho-chieu">Đã nhận điểm · Xem hộ chiếu</Link>}
       {quiz.data.tenHuyHieu ? <><p>Để nhận huy hiệu <strong>{quiz.data.tenHuyHieu}</strong>, hãy trả lời đúng từng câu ít nhất một lần. Bạn có thể tích lũy qua nhiều lượt.</p>
         {member && <p>Tiến độ: {quiz.data.soDaDat}/{quiz.data.cauHoi.length} câu từng trả lời đúng. {quiz.data.daNhanHuyHieu && 'Bạn đã có huy hiệu này.'}</p>}</>
         : <p>Bài này chỉ tích điểm, không cấp huy hiệu.</p>}
@@ -84,7 +85,12 @@ function ReadingQuiz({ id, slug, member }: { id: number; slug: string; member: b
         {member ? <form className="form-stack block" onChange={() => setGrade(undefined)} onSubmit={e => {
           e.preventDefault(); const f = new FormData(e.currentTarget)
           const traLoi = quiz.data!.cauHoi.map(q => ({ cauHoiId:q.cauHoiId, luaChonId:Number(f.get(String(q.cauHoiId))) }))
-          void action.run(async () => { setGrade(await api<Grade>(endpoint,'POST',{traLoi}));quiz.reload() },'')
+          void action.run(async () => {
+            const result = await api<Grade>(endpoint, 'POST', { traLoi })
+            setGrade(result)
+            quiz.reload()
+            if (result.dat || result.huyHieuMoi) onPassed()
+          }, '')
         }}>
           {quiz.data.cauHoi.map((q,i) => {
             const answered=grade?.chiTiet.find(x=>x.cauHoiId===q.cauHoiId)
@@ -94,7 +100,7 @@ function ReadingQuiz({ id, slug, member }: { id: number; slug: string; member: b
           })}
           <button className="button primary" disabled={action.busy}>Nộp bài kiểm tra</button>
           <Feedback error={action.error} message={grade ? `${grade.soDung}/${grade.tong} câu đúng · ${grade.dat ?
-            grade.diemCong ? 'Cộng ' + grade.diemCong + ' điểm.' : 'Đạt. Bạn đã nhận điểm trước đó.' : 'Lượt này chưa đạt điểm. Bạn có thể thử lại.'}${grade.huyHieuMoi ? ' Đã nhận huy hiệu ' + quiz.data.tenHuyHieu + '.' : ''}` : undefined} />
+            grade.diemCong ? 'Cộng ' + grade.diemCong + ' điểm.' : 'Đạt. Lượt này không cộng thêm điểm.' : 'Lượt này chưa đạt điểm. Bạn có thể thử lại.'}${grade.huyHieuMoi ? ' Đã nhận huy hiệu ' + quiz.data.tenHuyHieu + '.' : ''}` : undefined} />
         </form> : <Link className="button outline block" to="/dang-nhap" state={{from:'/di-san/'+slug+'#bai-kiem-tra'}}>Đăng nhập để làm bài</Link>}
       </details></>}
   </section>
