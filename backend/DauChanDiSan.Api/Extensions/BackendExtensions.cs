@@ -73,26 +73,41 @@ public static class BackendExtensions
     public static WebApplication UseBackend(this WebApplication app)
     {
         app.UseExceptionHandler();
+        var forwarded = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions
+        {
+            ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+            ForwardLimit = 1
+        };
+        if (app.Configuration["ReverseProxy:KnownProxy"] is { Length: > 0 } address)
+            forwarded.KnownProxies.Add(System.Net.IPAddress.Parse(address));
+        if (app.Configuration["ReverseProxy:KnownNetwork"] is { Length: > 0 } cidr)
+            forwarded.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
+        app.UseForwardedHeaders(forwarded);
         app.UseDefaultFiles();
         app.UseStaticFiles();
+        app.MapGet("/api/health", async (DauChanDiSanDbContext db, SqlProcedures sql, CancellationToken ct) =>
+        {
+            if (!await db.Database.CanConnectAsync(ct))
+                return app.Environment.IsDevelopment()
+                    ? Results.Problem("Không kết nối được SQL Server.", statusCode: 503)
+                    : Results.StatusCode(503);
+            var rows = await sql.QueryAsync("""
+                IF OBJECT_ID('dbo.PhienBanCSDL','U') IS NOT NULL
+                    SELECT PhienBan FROM dbo.PhienBanCSDL WHERE PhienBan='1.6.0';
+                """, ct);
+            return rows.Count == 0
+                ? (app.Environment.IsDevelopment()
+                    ? Results.Problem("Hãy chạy toàn bộ DauChanDiSan.sql.", statusCode: 503)
+                    : Results.StatusCode(503))
+                : Results.Ok(new { status = "ok" });
+        });
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();
             app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Dấu Chân Di Sản API v1"));
-            app.MapGet("/api/health", async (DauChanDiSanDbContext db, SqlProcedures sql, CancellationToken ct) =>
-            {
-                if (!await db.Database.CanConnectAsync(ct))
-                    return Results.Problem("Không kết nối được SQL Server.", statusCode: 503);
-                var rows = await sql.QueryAsync("""
-                    IF OBJECT_ID('dbo.PhienBanCSDL','U') IS NOT NULL
-                        SELECT PhienBan FROM dbo.PhienBanCSDL WHERE PhienBan='1.4.0';
-                    """, ct);
-                return rows.Count == 0
-                    ? Results.Problem("Hãy chạy toàn bộ DauChanDiSan.sql.", statusCode: 503)
-                    : Results.Ok(new { status = "ok" });
-            });
         }
-        else
+        else if (app.Configuration.GetValue("Https:Redirect", true))
         {
             app.UseHttpsRedirection();
         }

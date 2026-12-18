@@ -74,7 +74,36 @@ Khởi động lại API và Vite sau khi thay cấu hình. Media mặc định 
 
 Trong `frontend`, chạy `npm run lint` và `npm run build`. Sao chép **nội dung** `dist` vào `backend/DauChanDiSan.Api/wwwroot`, sau đó chạy `dotnet publish -c Release` từ thư mục API. ZIP này có sẵn giao diện đã build. Để đăng nhập Firebase trên bản build, điền cấu hình web trước khi build lại. Chế độ chọn tài khoản demo chỉ hiện khi chạy Vite ở môi trường phát triển.
 
-Máy chạy bản publish cũng cần Python và các thư viện trong `HuanLuyen/requirements.txt`. Trỏ `LocalAI__PythonExe` tới Python trên máy đó. Dockerfile gốc là Windows .NET runtime, cần bổ sung Python riêng nếu triển khai bằng container.
+Máy chạy bản publish cũng cần Python và các thư viện trong `HuanLuyen/requirements.txt`. Trỏ `LocalAI__PythonExe` tới Python trên máy đó.
+
+## Chạy toàn bộ hệ thống bằng Docker Compose (Linux containers)
+
+Kiến trúc gồm 4 dịch vụ chạy trên Linux containers và 1 job khởi tạo CSDL:
+- `frontend`: React build tĩnh (`oxlint` + `tsc -b` + `vite build`) phục vụ qua Nginx, proxy `/api/` vào backend (chỉ mở cổng web).
+- `backend`: ASP.NET Core 10 (người dùng non-root `app`, cổng nội bộ `8080`, lưu media riêng tư trong volume `uploads`, gắn khóa Firebase Admin SDK qua Docker secret chỉ đọc).
+- `ai`: Python 3.12 FastAPI + `scikit-learn` (`dcds-vi-v3`, người dùng non-root `appuser`, mạng nội bộ không ra Internet, xác thực bằng `X-AI-Key`).
+- `db` + `db-init`: SQL Server 2022 (volume `sql-data`) tự chạy [DauChanDiSan.sql](DauChanDiSan.sql) không xóa dữ liệu (`@ResetDatabase = 0`) tới mốc `1.6.0` và cấp tài khoản ứng dụng tối thiểu quyền `dcds_api`.
+
+### Khởi chạy thực tế / chuẩn bị triển khai
+
+1. Sao chép [.env.example](.env.example) thành `.env` (hoặc chạy `.\docker\setup.ps1 -CredentialFile "D:\Secrets\<firebase-adminsdk>.json"` để tự sinh mật khẩu mạnh và khớp `VITE_FIREBASE_*` từ `frontend/.env`). File `.env` và JSON Firebase nằm ngoài Git và không được đóng gói vào Docker image.
+2. Khi triển khai trên máy chủ (ví dụ AWS EC2) cần nhận kết nối trực tiếp từ Load Balancer/ngoài máy chủ, đặt `WEB_BIND=0.0.0.0` và điều chỉnh `MSSQL_MEMORY_LIMIT_MB` phù hợp RAM máy.
+3. Chạy hệ thống:
+
+```powershell
+docker compose up -d --build
+```
+
+Kiểm tra nhanh tại `http://127.0.0.1/api/health` (`{"status":"ok"}`) và `http://127.0.0.1/api/ai/trang-thai` (`cheDo: "PYTHON"`, `moHinh: "dcds-vi-v3"`).
+
+### Chạy kiểm thử tự động tách biệt bằng Firebase Auth Emulator
+
+```powershell
+.\docker\setup.ps1 -Sandbox
+docker compose -p dcds-test --env-file .env.test -f docker-compose.yml -f docker-compose.test.yml up -d --build --wait
+node docker/tests/run.mjs full
+docker compose -p dcds-test --env-file .env.test -f docker-compose.yml -f docker-compose.test.yml down -v
+```
 
 ## Thành viên
 
