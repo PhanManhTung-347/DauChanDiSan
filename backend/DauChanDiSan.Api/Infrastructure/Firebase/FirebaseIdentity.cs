@@ -36,7 +36,13 @@ public sealed class FirebaseIdentity(IConfiguration config) : IAccountProvisione
                 if (string.IsNullOrWhiteSpace(projectId))
                     throw new ApiFault(503, "Chưa cấu hình Firebase:ProjectId.");
                 GoogleCredential credential;
-                try { credential = await GoogleCredential.GetApplicationDefaultAsync(ct); }
+                // The Auth emulator uses local tokens; never give it a real service account.
+                var emulator = Environment.GetEnvironmentVariable("FIREBASE_AUTH_EMULATOR_HOST");
+                if (!string.IsNullOrEmpty(emulator) && projectId != "demo-dcds")
+                    throw new ApiFault(503, "Chỉ dùng Auth Emulator với dự án demo-dcds.");
+                try { credential = string.IsNullOrEmpty(emulator)
+                    ? await GoogleCredential.GetApplicationDefaultAsync(ct)
+                    : GoogleCredential.FromAccessToken("owner"); }
                 catch (InvalidOperationException) { throw new ApiFault(503, "Chưa cấu hình Google Application Default Credentials."); }
                 var app = FirebaseApp.Create(new AppOptions { ProjectId = projectId, Credential = credential }, "DauChanDiSan");
                 auth = FirebaseAuth.GetAuth(app);
@@ -95,7 +101,8 @@ public sealed class FirebaseAuthenticationHandler(
                 if (!verified || string.IsNullOrWhiteSpace(email))
                     return AuthenticateResult.Fail("Email chưa được xác minh.");
             }
-            catch (FirebaseAuthException)
+            // Firebase Admin can surface raw decoder errors for a malformed JWT.
+            catch (Exception ex) when (ex is FirebaseAuthException or ArgumentException or FormatException or Newtonsoft.Json.JsonException)
             {
                 return AuthenticateResult.Fail("Firebase ID token không hợp lệ hoặc đã hết hạn.");
             }

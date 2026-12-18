@@ -1,0 +1,102 @@
+name: dcds
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: 'Y'
+      MSSQL_PID: ${MSSQL_PID:-Developer}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set SQL admin password}
+      MSSQL_MEMORY_LIMIT_MB: ${MSSQL_MEMORY_LIMIT_MB:-2048}
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: ['CMD-SHELL', 'SQLCMDPASSWORD="$$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SELECT 1" >/dev/null']
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 25s
+    networks: [storage]
+
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set SQL admin password}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set SQL application password}
+    volumes:
+      - ./DauChanDiSan.sql:/scripts/DauChanDiSan.sql:ro
+      - ./docker/database/init-db.sh:/scripts/init-db.sh:ro
+    entrypoint: ['/bin/bash', '/scripts/init-db.sh']
+    networks: [storage]
+
+  ai:
+    build: ./ai-service
+    restart: unless-stopped
+    environment:
+      AI_INTERNAL_KEY: ${AI_INTERNAL_KEY:?Set internal key}
+    networks: [model]
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: DauChanDiSan.Api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db-init: {condition: service_completed_successfully}
+      ai: {condition: service_healthy}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Https__Redirect: 'false'
+      ReverseProxy__KnownNetwork: ${WEB_NETWORK:-172.29.61.0/28}
+      ConnectionStrings__DauChanDiSan: 'Server=db,1433;Database=DauChanDiSan;User Id=dcds_api;Password=${DB_APP_PASSWORD:?Set SQL application password};TrustServerCertificate=True;Encrypt=True;Connect Timeout=5'
+      LocalAI__UseService: 'true'
+      LocalAI__ServiceUrl: http://ai:8191/
+      LocalAI__InternalKey: ${AI_INTERNAL_KEY:?Set internal key}
+      Firebase__ProjectId: ${VITE_FIREBASE_PROJECT_ID:?Set Firebase web config}
+      Firebase__StorageBucket: ${FIREBASE_STORAGE_BUCKET:-}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase
+      Storage__Provider: ${STORAGE_PROVIDER:-Local}
+      Storage__LocalRoot: /app/App_Data/uploads
+      Registration__Smtp__Host: ${SMTP_HOST:-}
+      Registration__Smtp__Port: ${SMTP_PORT:-587}
+      Registration__Smtp__User: ${SMTP_USER:-}
+      Registration__Smtp__Password: ${SMTP_PASSWORD:-}
+      Registration__Smtp__From: ${SMTP_FROM:-}
+      Registration__OtpSecret: ${REGISTRATION_OTP_SECRET:?Set OTP secret}
+    volumes:
+      - uploads:/app/App_Data/uploads
+    secrets: [firebase]
+    networks: [web, storage, model]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:?Set Firebase web config}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:?Set Firebase web config}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:?Set Firebase web config}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:?Set Firebase web config}
+        VITE_TRIP_MAP_TILES: ${VITE_TRIP_MAP_TILES:-}
+        VITE_TRIP_MAP_TILE_URL: ${VITE_TRIP_MAP_TILE_URL:-}
+        VITE_TRIP_MAP_TILE_ATTRIBUTION: ${VITE_TRIP_MAP_TILE_ATTRIBUTION:-}
+    restart: unless-stopped
+    depends_on:
+      backend: {condition: service_healthy}
+    ports: ['${WEB_BIND:-127.0.0.1}:${WEB_PORT:-80}:80']
+    networks: [web]
+
+secrets:
+  firebase:
+    file: ${FIREBASE_CREDENTIALS_FILE:?Specify external Firebase credential file}
+volumes:
+  sql-data:
+  uploads:
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: ${WEB_NETWORK:-172.29.61.0/28}
+  storage: {internal: true}
+  model: {internal: true}
