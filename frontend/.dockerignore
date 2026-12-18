@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env*
+.oxlint-cache
+*.log
+src/features/trips/assistant.browser.test.cjs
+src/features/trips/assistantHarness.tsx

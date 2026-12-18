@@ -1,32 +1,31 @@
-# See https://aka.ms/customizecontainer to learn how to customize your debug container and how Visual Studio uses this Dockerfile to build your images for faster debugging.
-
-# Depending on the operating system of the host machines(s) that will build or run the containers, the image specified in the FROM statement may need to be changed.
-# For more information, please see https://aka.ms/containercompat
-
-# This stage is used when running from VS in fast mode (Default for Debug configuration)
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-nanoserver-ltsc2022 AS base
-WORKDIR /app
-EXPOSE 8080
-EXPOSE 8081
-
-
-# This stage is used to build the service project
-FROM mcr.microsoft.com/dotnet/sdk:10.0-nanoserver-ltsc2022 AS build
-ARG BUILD_CONFIGURATION=Release
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
+
 COPY ["DauChanDiSan.Api/DauChanDiSan.Api.csproj", "DauChanDiSan.Api/"]
-RUN dotnet restore "./DauChanDiSan.Api/DauChanDiSan.Api.csproj"
-COPY . .
-WORKDIR "/src/DauChanDiSan.Api"
-RUN dotnet build "./DauChanDiSan.Api.csproj" -c %BUILD_CONFIGURATION% -o /app/build
+RUN dotnet restore "DauChanDiSan.Api/DauChanDiSan.Api.csproj"
 
-# This stage is used to publish the service project to be copied to the final stage
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./DauChanDiSan.Api.csproj" -c %BUILD_CONFIGURATION% -o /app/publish /p:UseAppHost=false
+COPY DauChanDiSan.Api/ DauChanDiSan.Api/
+WORKDIR /src/DauChanDiSan.Api
+RUN dotnet publish "DauChanDiSan.Api.csproj" -c Release -o /app/publish /p:UseAppHost=false
 
-# This stage is used in production or when running from VS in regular mode (Default when not using the Debug configuration)
-FROM base AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /app/App_Data/uploads /app/App_Data/logs \
+    && chown -R app:app /app/App_Data
+
+COPY --from=build --chown=app:app /app/publish .
+
+ENV ASPNETCORE_HTTP_PORTS=8080 \
+    DOTNET_EnableDiagnostics=0
+
+USER app
+EXPOSE 8080
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=25s --retries=5 \
+    CMD curl -fsS http://127.0.0.1:8080/api/health || exit 1
+
 ENTRYPOINT ["dotnet", "DauChanDiSan.Api.dll"]

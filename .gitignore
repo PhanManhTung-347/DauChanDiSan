@@ -79,3 +79,4 @@ $RECYCLE.BIN/
 
 .venv/
 App_Data/uploads/
+docker/tests/.state.json
