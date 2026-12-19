@@ -10,8 +10,9 @@ namespace DauChanDiSan.Api.Features.Trips;
 
 public sealed partial class TripAssistantService(
     ConversationRepository conversations, LocalIntentService localIntent,
-    SqlProcedures sql, IWebHostEnvironment environment)
+    SqlProcedures sql, IWebHostEnvironment environment, IConfiguration? config = null)
 {
+    private bool IncludeDemo => CatalogVisibility.IncludeDemo(environment, config);
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
 
     public async Task<AssistantResponse> AskAsync(int userId, long id, AskInput input, CancellationToken ct)
@@ -122,7 +123,7 @@ public sealed partial class TripAssistantService(
     private async Task<List<Service>> LoadServicesAsync(int province, string? area, CancellationToken ct)
     {
         var rows = await sql.RunAsync("dbo.usp_LayDichVuDuLich", ct, ("TinhThanhId", province), ("KhuVuc", area),
-            ("GioiHan", 100), ("BaoGomDemo", environment.IsDevelopment()));
+            ("GioiHan", 100), ("BaoGomDemo", IncludeDemo));
         return rows.Select(x => new Service((int)x["DichVuId"]!, (string)x["Ten"]!, (string)x["Loai"]!,
             (decimal?)x["GiaVnd"], (short?)x["SucChuaPhong"])).ToList();
     }

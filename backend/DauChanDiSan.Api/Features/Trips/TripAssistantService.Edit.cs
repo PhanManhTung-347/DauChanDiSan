@@ -63,7 +63,7 @@ public sealed partial class TripAssistantService
             JOIN OPENJSON(@Points) WITH (Loai varchar(16) '$.Loai', Id int '$.Id') p
               ON v.LoaiNguon=p.Loai AND v.NguonId=p.Id
             WHERE @Demo=1 OR v.LaDuLieuDemo=0;
-            """,ct,("Demo",environment.IsDevelopment()),("Points",JsonSerializer.Serialize(revised.Select(Key).Distinct().Select(k=>new{k.Loai,k.Id}))));
+            """,ct,("Demo",IncludeDemo),("Points",JsonSerializer.Serialize(revised.Select(Key).Distinct().Select(k=>new{k.Loai,k.Id}))));
         var names=catalog.ToDictionary(x=>((string)x["LoaiNguon"]!, (int)x["NguonId"]!));
         if(revised.Any(p=>!names.ContainsKey(Key(p))))return "Một điểm trong lịch cũ đã ngừng công khai. Hãy lập lịch mới.";
         var answer=new StringBuilder($"Đã chỉnh ngày {day}.\n");

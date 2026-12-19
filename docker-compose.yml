@@ -48,6 +48,7 @@ services:
       ai: {condition: service_healthy}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      Catalog__IncludeDemo: ${CATALOG_INCLUDE_DEMO:-false}
       Https__Redirect: 'false'
       ReverseProxy__KnownNetwork: ${WEB_NETWORK:-172.29.61.0/28}
       ConnectionStrings__DauChanDiSan: 'Server=db,1433;Database=DauChanDiSan;User Id=dcds_api;Password=${DB_APP_PASSWORD:?Set SQL application password};TrustServerCertificate=True;Encrypt=True;Connect Timeout=5'

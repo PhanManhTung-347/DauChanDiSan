@@ -13,8 +13,10 @@ namespace DauChanDiSan.Api.Features.Trips;
 
 [ApiController, Route("api/hanh-trinh"), Authorize(Policy = Roles.Account)]
 public sealed partial class TripsController(
-    DauChanDiSanDbContext db, SqlProcedures sql, CurrentUser user, IWebHostEnvironment environment) : ControllerBase
+    DauChanDiSanDbContext db, SqlProcedures sql, CurrentUser user, IWebHostEnvironment environment,
+    IConfiguration? config = null) : ControllerBase
 {
+    private bool IncludeDemo => CatalogVisibility.IncludeDemo(environment, config);
     [HttpGet]
     public async Task<IActionResult> List([FromQuery, Range(1, 5000)] int trang = 1, CancellationToken ct = default)
     {
@@ -263,7 +265,7 @@ public sealed partial class TripsController(
                 ("Loai", normalizedLoai),
                 ("Id", id),
                 ("Q", string.IsNullOrWhiteSpace(q) ? null : q.Trim()),
-                ("Demo", environment.IsDevelopment()),
+                ("Demo", IncludeDemo),
                 ("Skip", (trang - 1) * 30));
             return Ok(new { muc = favRows.Take(30), coTrangSau = favRows.Count > 30 });
         }
@@ -313,7 +315,7 @@ public sealed partial class TripsController(
                 CONCAT(Ten,N' ',COALESCE(DiaChi,N''),N' ',COALESCE(TinhThanh,N'')) COLLATE Latin1_General_100_CI_AI_SC)>0)
             ORDER BY Ten, Id OFFSET @Skip ROWS FETCH NEXT 31 ROWS ONLY;
             """, ct, ("Loai", loai), ("Id", id), ("Q", string.IsNullOrWhiteSpace(q) ? null : q.Trim()),
-            ("Demo", environment.IsDevelopment()), ("Skip", (trang - 1) * 30));
+            ("Demo", IncludeDemo), ("Skip", (trang - 1) * 30));
         return Ok(new { muc = rows.Take(30), coTrangSau = rows.Count > 30 });
     }
 
@@ -403,7 +405,7 @@ public sealed partial class TripsController(
         if (input.TinNhanAiId is long sourceId && input.Diem is null && StoredProposal.Read(plan) is {} proposal &&
             (await sql.QueryAsync("SELECT 1 AS ok FROM dbo.AiLuotHoi WHERE TinNhanAiId=@m",ct,("m",sourceId))).Count!=0)
         {
-            var catalog = new Repositories.AiCatalog(sql,environment);
+            var catalog = new Repositories.AiCatalog(sql, environment, config);
             var current = await catalog.Read(null,new AskInput("",null,null,null),ct);
             PythonAssistant.ValidatePlan(proposal.Diem,proposal.Schedule with {NgayKhoiHanh=input.NgayBatDau},
                 current.ToDictionary(Repositories.AiCatalog.Key),null);
@@ -463,7 +465,7 @@ public sealed partial class TripsController(
                OR (x.TraiNghiemId IS NOT NULL AND e.TraiNghiemId IS NULL)
                OR (x.DichVuId IS NOT NULL AND (s.DichVuId IS NULL OR (@Demo=0 AND s.LaDuLieuDemo=1)
                    OR (x.DonViTinhGia IS NOT NULL AND x.DonViTinhGia<>s.DonViTinh)));
-            """, ct, ("Plan", plan), ("Demo", environment.IsDevelopment()));
+            """, ct, ("Plan", plan), ("Demo", IncludeDemo));
         if (invalid.Count != 0)
             throw ApiFault.Invalid("Có điểm đến đã ẩn, không tồn tại hoặc sai đơn vị tính giá.");
     }

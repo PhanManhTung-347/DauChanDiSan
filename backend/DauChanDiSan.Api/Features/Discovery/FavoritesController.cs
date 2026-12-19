@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace DauChanDiSan.Api.Features.Discovery;
 
 [ApiController, Route("api/yeu-thich"), Authorize(Policy = Roles.Account)]
-public sealed class FavoritesController(SqlProcedures sql, CurrentUser user, IWebHostEnvironment environment) : ControllerBase
+public sealed class FavoritesController(
+    SqlProcedures sql, CurrentUser user, IWebHostEnvironment environment, IConfiguration? config = null) : ControllerBase
 {
+    private bool IncludeDemo => CatalogVisibility.IncludeDemo(environment, config);
     // Reuse directory visibility, cover and pricing rules. Only expose public records, even for old saves.
     private const string Saved = "WITH Services AS (\n" + TravelDirectoryController.Listing + "\n), Saved AS (\n" + """
         SELECT 'DI_SAN' AS Loai, d.DiSanId AS Id, d.Ten, d.Slug, d.TinhThanhId, d.TinhThanh,
@@ -33,7 +35,7 @@ public sealed class FavoritesController(SqlProcedures sql, CurrentUser user, IWe
     [HttpGet("trang-thai")]
     public async Task<IActionResult> State(CancellationToken ct) =>
         Ok(await sql.QueryAsync(Saved + " SELECT Loai, Id FROM Saved", ct,
-            ("User", user.Id), ("Demo", environment.IsDevelopment())));
+            ("User", user.Id), ("Demo", IncludeDemo)));
 
     [HttpGet("thong-ke")]
     public async Task<IActionResult> Stats(CancellationToken ct)
@@ -42,7 +44,7 @@ public sealed class FavoritesController(SqlProcedures sql, CurrentUser user, IWe
 
             SELECT Loai, TinhThanhId, TinhThanh, COUNT(*) AS SoLuong
             FROM Saved GROUP BY Loai, TinhThanhId, TinhThanh ORDER BY TinhThanh
-            """, ct, ("User", user.Id), ("Demo", environment.IsDevelopment()));
+            """, ct, ("User", user.Id), ("Demo", IncludeDemo));
         var nhom = rows.GroupBy(r => (string)r["Loai"]!).Select(g => new
             { loai = g.Key, soLuong = g.Sum(r => (int)r["SoLuong"]!) }).ToList();
         var tinhThanh = rows.Where(r => r["TinhThanhId"] != null)
@@ -72,7 +74,7 @@ public sealed class FavoritesController(SqlProcedures sql, CurrentUser user, IWe
                    r.AnhBiaPath, r.Gia, r.DonVi, r.LuuLucUtc, n.Tong
             FROM (SELECT COUNT(*) AS Tong FROM Matches) n
             LEFT JOIN Results r ON r.RowNum BETWEEN @Skip + 1 AND @Skip + @Size ORDER BY r.RowNum
-            """, ct, ("User", user.Id), ("Demo", environment.IsDevelopment()), ("Kind", loai), ("City", tinhThanhId),
+            """, ct, ("User", user.Id), ("Demo", IncludeDemo), ("Kind", loai), ("City", tinhThanhId),
             ("Search", q?.Trim()), ("Sort", sapXep), ("Skip", (trang - 1) * kichThuoc), ("Size", kichThuoc));
         var tong = (int)rows[0]["Tong"]!;
         var muc = rows.Where(row => row["Id"] != null).ToList();
@@ -102,7 +104,7 @@ public sealed class FavoritesController(SqlProcedures sql, CurrentUser user, IWe
                     WHERE NguoiDungId = @User AND {column} = @Id);
                 SELECT 1 AS Saved;
             END
-            """, ct, ("Id", id), ("User", user.Id), ("Demo", environment.IsDevelopment()));
+            """, ct, ("Id", id), ("User", user.Id), ("Demo", IncludeDemo));
         if (result.Count == 0) throw ApiFault.Missing("Mục bạn muốn lưu không còn công khai.");
         return NoContent();
     }

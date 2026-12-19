@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace DauChanDiSan.Api.Features.Discovery;
 
 [ApiController, AllowAnonymous, Route("api/luu-tru-an-uong")]
-public sealed class TravelDirectoryController(SqlProcedures sql, IWebHostEnvironment environment) : ControllerBase
+public sealed class TravelDirectoryController(
+    SqlProcedures sql, IWebHostEnvironment environment, IConfiguration? config = null) : ControllerBase
 {
+    private bool IncludeDemo => CatalogVisibility.IncludeDemo(environment, config);
     private const int PageSize = 12;
 
     private const string Visible = """
@@ -55,7 +57,7 @@ public sealed class TravelDirectoryController(SqlProcedures sql, IWebHostEnviron
         var rows = await sql.QueryAsync("""
             SELECT DISTINCT d.TinhThanhId, t.Ten AS TinhThanh, d.KhuVuc
             """ + "\n" + Visible + "\nWHERE " + PublicFilter + "\nORDER BY TinhThanh, KhuVuc;",
-            ct, ("Demo", environment.IsDevelopment()));
+            ct, ("Demo", IncludeDemo));
 
         return Ok(rows.Select(x => new AreaOption(
             (int)x["TinhThanhId"]!, (string)x["TinhThanh"]!, (string?)x["KhuVuc"])));
@@ -92,7 +94,7 @@ public sealed class TravelDirectoryController(SqlProcedures sql, IWebHostEnviron
                      Ten, DichVuId
             OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY;
             """, ct,
-            ("Demo", environment.IsDevelopment()), ("Loai", loai), ("Tinh", tinhThanhId),
+            ("Demo", IncludeDemo), ("Loai", loai), ("Tinh", tinhThanhId),
             ("Khu", Clean(khuVuc)), ("Q", Clean(q)), ("Max", giaToiDa), ("Sort", sapXep ?? "TEN"),
             ("Skip", (trang - 1) * PageSize), ("Take", PageSize + 1));
 
@@ -108,7 +110,7 @@ public sealed class TravelDirectoryController(SqlProcedures sql, IWebHostEnviron
     public async Task<IActionResult> Detail([StringLength(160)] string slug, CancellationToken ct)
     {
         var rows = await sql.QueryAsync(Listing + "\nAND d.Slug = @Slug;",
-            ct, ("Demo", environment.IsDevelopment()), ("Slug", slug));
+            ct, ("Demo", IncludeDemo), ("Slug", slug));
         if (rows.FirstOrDefault() is not { } row)
             throw ApiFault.Missing("Không tìm thấy địa điểm.");
 

@@ -7,8 +7,9 @@ namespace DauChanDiSan.Api.Features.Trips.Repositories;
 using Row = Dictionary<string, object?>;
 
 // A request-scoped projection, never a cross-account cache. SQL supplies every name, price and URL.
-public sealed class AiCatalog(SqlProcedures sql, IWebHostEnvironment environment)
+public sealed class AiCatalog(SqlProcedures sql, IWebHostEnvironment environment, IConfiguration? config = null)
 {
+    private bool IncludeDemo => CatalogVisibility.IncludeDemo(environment, config);
     public static string Key(Row item) => $"{item["kind"]}:{item["id"]}";
     public static string Key(TripPoint p) => p.DiSanId != null ? $"place:{p.DiSanId}" :
         p.TraiNghiemId != null ? $"activity:{p.TraiNghiemId}" : $"service:{p.DichVuId}";
@@ -27,7 +28,7 @@ public sealed class AiCatalog(SqlProcedures sql, IWebHostEnvironment environment
 
     public async Task<List<Row>> Read(int? userId, AskInput input, CancellationToken ct)
     {
-        Task<List<Row>> Query(string statement) => sql.QueryAsync(statement,ct,("u",userId ?? -1),("demo",environment.IsDevelopment()));
+        Task<List<Row>> Query(string statement) => sql.QueryAsync(statement,ct,("u",userId ?? -1),("demo",IncludeDemo));
         var rows = await Query("""
             SELECT 'province' kind,TinhThanhId id,Ten name,TinhThanhId provinceId,Ten province FROM dbo.TinhThanh WHERE HoatDong=1 ORDER BY TinhThanhId
             """);
