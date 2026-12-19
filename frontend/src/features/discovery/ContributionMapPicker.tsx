@@ -3,33 +3,12 @@ import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { LocateFixed, Map as MapIcon, MapPin } from 'lucide-react'
 import { Feedback } from '../../shared/ui'
+import { attachVietmapBaseLayer, LEAFLET_VIETMAP_MAP_OPTIONS, vietmapFailureHint } from '../../shared/vietmapBaseLayer'
 import { useAction } from '../../shared/hooks'
 import { position } from '../checkins/position'
 import { formatCoordinate, parseCoordinate } from './contributionModel'
 
 const vietnamCenter: L.LatLngTuple = [16.0544, 108.2022]
-
-const osm = {
-  name: 'OpenStreetMap',
-  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-}
-const stadia = {
-  name: 'Stadia Maps',
-  url: 'https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png',
-  attribution: '&copy; <a href="https://stadiamaps.com/attribution/">Stadia Maps</a>'
-    + ' &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> ' + osm.attribution,
-}
-
-function tileSources(hostname: string) {
-  const sources = ['localhost', '127.0.0.1', '[::1]'].includes(hostname) ? [stadia, osm] : [osm]
-  const url = import.meta.env.VITE_TRIP_MAP_TILE_URL?.trim()
-  if (!url) return sources
-  const custom = url.includes('stadiamaps.com/tiles/') ? stadia
-    : url.includes('tile.openstreetmap.org/') ? osm
-      : { name: 'nguồn bản đồ', attribution: import.meta.env.VITE_TRIP_MAP_TILE_ATTRIBUTION?.trim() ?? '' }
-  return [{ ...custom, url }, ...sources.filter(source => source.url !== url)]
-}
 
 function createPinIcon() {
   const el = document.createElement('span')
@@ -60,12 +39,9 @@ export function ContributionMapPicker({ lat, lng, label, readonly = false, disab
   const disabledRef = useRef(disabled)
   const readonlyRef = useRef(readonly)
   const [streetMap, setStreetMap] = useState(import.meta.env.VITE_TRIP_MAP_TILES !== 'off')
-  const [sources] = useState(() => tileSources(window.location.hostname))
-  const [sourceIndex, setSourceIndex] = useState(0)
   const [tilesFailed, setTilesFailed] = useState(false)
   const gps = useAction()
 
-  const source = sources[sourceIndex]
   const parsedLat = parseCoordinate(lat, -90, 90)
   const parsedLng = parseCoordinate(lng, -180, 180)
   const hasCoord = parsedLat !== undefined && parsedLng !== undefined
@@ -84,8 +60,7 @@ export function ContributionMapPicker({ lat, lng, label, readonly = false, disab
     const initialZoom = parsedLat !== undefined && parsedLng !== undefined ? 14 : 6
 
     const instance = L.map(host.current, {
-      scrollWheelZoom: false,
-      maxZoom: 19,
+      ...LEAFLET_VIETMAP_MAP_OPTIONS,
       dragging: true,
     }).setView(initialCenter, initialZoom)
     map.current = instance
@@ -114,28 +89,8 @@ export function ContributionMapPicker({ lat, lng, label, readonly = false, disab
   useEffect(() => {
     const instance = map.current
     if (!instance || !streetMap) return
-
-    const layer = L.tileLayer(source.url, {
-      attribution: source.attribution,
-      maxNativeZoom: 19,
-      maxZoom: 19,
-      referrerPolicy: 'strict-origin-when-cross-origin',
-    })
-    let loaded = 0
-    let failed = 0
-    layer.on('loading', () => { loaded = 0; failed = 0 })
-    layer.on('tileload', () => { loaded++ })
-    layer.on('tileerror', () => { failed++ })
-    layer.on('load', () => {
-      if (failed > 0 && loaded === 0 && sourceIndex + 1 < sources.length) {
-        setSourceIndex(sourceIndex + 1)
-        return
-      }
-      setTilesFailed(failed > 0)
-    })
-    layer.addTo(instance)
-    return () => { layer.remove() }
-  }, [streetMap, source, sourceIndex, sources.length])
+    return attachVietmapBaseLayer(instance, setTilesFailed)
+  }, [streetMap])
 
   useEffect(() => {
     const instance = map.current
@@ -214,7 +169,6 @@ export function ContributionMapPicker({ lat, lng, label, readonly = false, disab
             className="button quiet ct-btn-compact"
             onClick={() => {
               setTilesFailed(false)
-              setSourceIndex(0)
               setStreetMap(v => !v)
             }}
           >
@@ -241,7 +195,7 @@ export function ContributionMapPicker({ lat, lng, label, readonly = false, disab
         </small>
         {streetMap && tilesFailed && (
           <small role="status">
-            Một số ô nền từ {source.name} chưa tải được; bạn vẫn có thể chọn hoặc nhập tọa độ bình thường.
+            {vietmapFailureHint('Bạn vẫn có thể chọn hoặc nhập tọa độ bình thường.')}
           </small>
         )}
       </div>

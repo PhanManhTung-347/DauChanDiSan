@@ -79,9 +79,9 @@ services:
         VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:?Set Firebase web config}
         VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:?Set Firebase web config}
         VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:?Set Firebase web config}
+        VITE_VIETMAP_TILEMAP_KEY: ${VITE_VIETMAP_TILEMAP_KEY:-}
+        VITE_VIETMAP_STYLE: ${VITE_VIETMAP_STYLE:-tm}
         VITE_TRIP_MAP_TILES: ${VITE_TRIP_MAP_TILES:-}
-        VITE_TRIP_MAP_TILE_URL: ${VITE_TRIP_MAP_TILE_URL:-}
-        VITE_TRIP_MAP_TILE_ATTRIBUTION: ${VITE_TRIP_MAP_TILE_ATTRIBUTION:-}
     restart: unless-stopped
     depends_on:
       backend: {condition: service_healthy}

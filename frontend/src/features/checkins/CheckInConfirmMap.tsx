@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { formatDistance, getMapTileSources, hasValidCoords } from './checkin-types'
+import { attachVietmapBaseLayer, LEAFLET_VIETMAP_MAP_OPTIONS, vietmapFailureHint } from '../../shared/vietmapBaseLayer'
+import { formatDistance, hasValidCoords } from './checkin-types'
 
 type Props = {
   heritageName: string
@@ -49,17 +50,14 @@ export function CheckInConfirmMap({
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const [streetMap, setStreetMap] = useState(import.meta.env.VITE_TRIP_MAP_TILES !== 'off')
-  const [sources] = useState(() => getMapTileSources(window.location.hostname))
-  const [sourceIndex, setSourceIndex] = useState(0)
   const [tilesFailed, setTilesFailed] = useState(false)
-  const source = sources[sourceIndex]
 
   const hasHeritage = hasValidCoords(heritageLat, heritageLng)
   const hasUser = hasValidCoords(userLat, userLng)
 
   useEffect(() => {
     if (!host.current) return
-    const instance = L.map(host.current, { scrollWheelZoom: false, maxZoom: 19 }).setView([16.05, 108.22], 6)
+    const instance = L.map(host.current, LEAFLET_VIETMAP_MAP_OPTIONS).setView([16.05, 108.22], 6)
     map.current = instance
     const observer = new ResizeObserver(() => instance.invalidateSize({ pan: false }))
     observer.observe(host.current)
@@ -73,27 +71,8 @@ export function CheckInConfirmMap({
   useEffect(() => {
     const instance = map.current
     if (!instance || !streetMap) return
-    const layer = L.tileLayer(source.url, {
-      attribution: source.attribution,
-      maxNativeZoom: 19,
-      maxZoom: 19,
-      referrerPolicy: 'strict-origin-when-cross-origin',
-    })
-    let loaded = 0
-    let failed = 0
-    layer.on('loading', () => { loaded = 0; failed = 0 })
-    layer.on('tileload', () => { loaded++ })
-    layer.on('tileerror', () => { failed++ })
-    layer.on('load', () => {
-      if (failed > 0 && loaded === 0 && sourceIndex + 1 < sources.length) {
-        setSourceIndex(sourceIndex + 1)
-        return
-      }
-      setTilesFailed(failed > 0)
-    })
-    layer.addTo(instance)
-    return () => { layer.remove() }
-  }, [streetMap, source, sourceIndex, sources.length])
+    return attachVietmapBaseLayer(instance, setTilesFailed)
+  }, [streetMap])
 
   useEffect(() => {
     const instance = map.current
@@ -207,7 +186,6 @@ export function CheckInConfirmMap({
           className="ci-chip-btn"
           onClick={() => {
             setTilesFailed(false)
-            setSourceIndex(0)
             setStreetMap(value => !value)
           }}
         >
@@ -225,7 +203,7 @@ export function CheckInConfirmMap({
       </div>
       {streetMap && tilesFailed && (
         <small className="ci-map-hint" role="status">
-          Một số ô nền từ {source.name} chưa tải được. Vòng bán kính và tọa độ vẫn hiển thị chính xác.
+          {vietmapFailureHint('Vòng bán kính và tọa độ vẫn hiển thị chính xác.')}
         </small>
       )}
     </div>

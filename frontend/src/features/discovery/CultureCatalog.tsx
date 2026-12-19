@@ -6,6 +6,7 @@ import { money } from '../../shared/format'
 import { useResource } from '../../shared/hooks'
 import { Pager } from '../../shared/Pager'
 import { Cover, Empty, Feedback, LoadState, ProtectedPhoto, Status } from '../../shared/ui'
+import { vietmapLiveUrl } from '../../shared/vietmapBaseLayer'
 import type { Catalog, Heritage, HeritageDetail, Page } from '../../shared/types'
 import { StoryText } from './HeritageReading'
 import { HeritageStudio } from './HeritageStudio'
@@ -119,7 +120,7 @@ export function CultureCatalog() {
               <div><dt>Sai số GPS</dt><dd>{row.saiSoGpsToiDaM} m</dd></div>
             </dl>
             <p><strong>Địa chỉ:</strong> {row.diaChi}</p>
-            <a className="text-link" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${row.viDo}&mlon=${row.kinhDo}#map=17/${row.viDo}/${row.kinhDo}`}>Xem vị trí · {row.viDo}, {row.kinhDo} <ArrowUpRight size={14}/></a>
+            <a className="text-link" target="_blank" rel="noreferrer" href={vietmapLiveUrl(row.viDo, row.kinhDo, 17)}>Xem vị trí · {row.viDo}, {row.kinhDo} <ArrowUpRight size={14}/></a>
             {!!data.chuDeIds.length && <p><strong>Chủ đề:</strong> {catalog.data?.chuDe.filter(t => data.chuDeIds.includes(t.chuDeId)).map(t => t.ten).join(', ')}</p>}
             {row.noiDung && <details><summary>Đọc nội dung chi tiết</summary><StoryText text={row.noiDung}/></details>}
           </>}

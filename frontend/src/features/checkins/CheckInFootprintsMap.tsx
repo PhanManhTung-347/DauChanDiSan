@@ -6,8 +6,9 @@ import { Link } from 'react-router-dom'
 import { privateMedia } from '../../shared/api'
 import { vnDate } from '../../shared/format'
 import { Cover, Empty, ProtectedPhoto } from '../../shared/ui'
+import { attachVietmapBaseLayer, LEAFLET_VIETMAP_MAP_OPTIONS, vietmapFailureHint } from '../../shared/vietmapBaseLayer'
 import type { CheckInFootprints, CheckInMapPoint } from './checkin-types'
-import { getMapTileSources, hasPrivatePhoto, hasValidCoords } from './checkin-types'
+import { hasPrivatePhoto, hasValidCoords } from './checkin-types'
 
 type Props = {
   footprints: CheckInFootprints
@@ -88,11 +89,8 @@ export function CheckInFootprintsMap({ footprints, focusHeritageId, onStartCheck
   const [province, setProvince] = useState('')
   const [showTrail, setShowTrail] = useState(true)
   const [streetMap, setStreetMap] = useState(import.meta.env.VITE_TRIP_MAP_TILES !== 'off')
-  const [sources] = useState(() => getMapTileSources(window.location.hostname))
-  const [sourceIndex, setSourceIndex] = useState(0)
   const [tilesFailed, setTilesFailed] = useState(false)
   const [selectedId, setSelectedId] = useState<number | undefined>(focusHeritageId)
-  const source = sources[sourceIndex]
 
   const provinces = useMemo(
     () => [...new Set(footprints.diemDaDen.map(p => p.tinhThanh).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi')),
@@ -117,7 +115,7 @@ export function CheckInFootprintsMap({ footprints, focusHeritageId, onStartCheck
 
   useEffect(() => {
     if (!host.current) return
-    const instance = L.map(host.current, { scrollWheelZoom: false, maxZoom: 19 }).setView(DEFAULT_CENTER, 6)
+    const instance = L.map(host.current, LEAFLET_VIETMAP_MAP_OPTIONS).setView(DEFAULT_CENTER, 6)
     map.current = instance
     const observer = new ResizeObserver(() => instance.invalidateSize({ pan: false }))
     observer.observe(host.current)
@@ -131,27 +129,8 @@ export function CheckInFootprintsMap({ footprints, focusHeritageId, onStartCheck
   useEffect(() => {
     const instance = map.current
     if (!instance || !streetMap) return
-    const layer = L.tileLayer(source.url, {
-      attribution: source.attribution,
-      maxNativeZoom: 19,
-      maxZoom: 19,
-      referrerPolicy: 'strict-origin-when-cross-origin',
-    })
-    let loaded = 0
-    let failed = 0
-    layer.on('loading', () => { loaded = 0; failed = 0 })
-    layer.on('tileload', () => { loaded++ })
-    layer.on('tileerror', () => { failed++ })
-    layer.on('load', () => {
-      if (failed > 0 && loaded === 0 && sourceIndex + 1 < sources.length) {
-        setSourceIndex(sourceIndex + 1)
-        return
-      }
-      setTilesFailed(failed > 0)
-    })
-    layer.addTo(instance)
-    return () => { layer.remove() }
-  }, [streetMap, source, sourceIndex, sources.length])
+    return attachVietmapBaseLayer(instance, setTilesFailed)
+  }, [streetMap])
 
   useEffect(() => {
     const instance = map.current
@@ -268,7 +247,6 @@ export function CheckInFootprintsMap({ footprints, focusHeritageId, onStartCheck
               className="ci-chip-btn"
               onClick={() => {
                 setTilesFailed(false)
-                setSourceIndex(0)
                 setStreetMap(value => !value)
               }}
             >
@@ -290,7 +268,7 @@ export function CheckInFootprintsMap({ footprints, focusHeritageId, onStartCheck
           </p>
           {streetMap && tilesFailed && (
             <small className="ci-map-hint" role="status">
-              Một số ô nền từ {source.name} chưa tải được. Các điểm dấu chân vẫn hiển thị bình thường.
+              {vietmapFailureHint('Các điểm dấu chân vẫn hiển thị bình thường.')}
             </small>
           )}
         </div>

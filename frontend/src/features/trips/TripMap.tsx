@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css'
 import { vnDate } from '../../shared/format'
 import { privateMedia } from '../../shared/api'
 import { Cover } from '../../shared/ui'
+import { attachVietmapBaseLayer, LEAFLET_VIETMAP_MAP_OPTIONS, vietmapFailureHint } from '../../shared/vietmapBaseLayer'
 import { STOP_PROGRESS_LABELS, type VisualStopProgress } from './tripModel'
 import './tripMapProgress.css'
 
@@ -60,28 +61,6 @@ const progressStates = Object.keys(progressColors) as VisualStopProgress[]
 
 const noCheckIns: readonly TripMapCheckIn[] = []
 const defaultCenter: L.LatLngTuple = [16.05, 108.22]
-const osm = {
-  name: 'OpenStreetMap',
-  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-}
-const stadia = {
-  name: 'Stadia Maps',
-  url: 'https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png',
-  attribution: '&copy; <a href="https://stadiamaps.com/attribution/">Stadia Maps</a>'
-    + ' &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> ' + osm.attribution,
-}
-
-function tileSources(hostname: string) {
-  const sources = ['localhost', '127.0.0.1', '[::1]'].includes(hostname) ? [stadia, osm] : [osm]
-  const url = import.meta.env.VITE_TRIP_MAP_TILE_URL?.trim()
-  if (!url) return sources
-
-  const custom = url.includes('stadiamaps.com/tiles/') ? stadia
-    : url.includes('tile.openstreetmap.org/') ? osm
-      : { name: 'nguồn đã cấu hình', attribution: import.meta.env.VITE_TRIP_MAP_TILE_ATTRIBUTION?.trim() ?? '' }
-  return [{ ...custom, url }, ...sources.filter(source => source.url !== url)]
-}
 
 function mapPosition({ viDo, kinhDo }: Coordinates): L.LatLngTuple | undefined {
   if (typeof viDo !== 'number' || typeof kinhDo !== 'number'
@@ -190,10 +169,7 @@ export function TripMap({
   const [showAllDays, setShowAllDays] = useState(false)
   const [manualDay, setManualDay] = useState('')
   const [streetMap, setStreetMap] = useState(import.meta.env.VITE_TRIP_MAP_TILES !== 'off')
-  const [sources] = useState(() => tileSources(window.location.hostname))
-  const [sourceIndex, setSourceIndex] = useState(0)
   const [tilesFailed, setTilesFailed] = useState(false)
-  const source = sources[sourceIndex]
 
   const days = useMemo(() => [...new Set([
     ...points.map(p => p.ngayDuKien),
@@ -224,7 +200,7 @@ export function TripMap({
 
   useEffect(() => {
     if (!host.current) return
-    const instance = L.map(host.current, { scrollWheelZoom: false, maxZoom: 19 })
+    const instance = L.map(host.current, LEAFLET_VIETMAP_MAP_OPTIONS)
       .setView(defaultCenter, 6)
     map.current = instance
     const observer = new ResizeObserver(entries => {
@@ -251,26 +227,8 @@ export function TripMap({
   useEffect(() => {
     const instance = map.current
     if (!instance || !streetMap || hideMap) return
-
-    const layer = L.tileLayer(source.url, {
-      attribution: source.attribution, maxNativeZoom: 19, maxZoom: 19,
-      referrerPolicy: 'strict-origin-when-cross-origin',
-    })
-    let loaded = 0
-    let failed = 0
-    layer.on('loading', () => { loaded = 0; failed = 0 })
-    layer.on('tileload', () => { loaded++ })
-    layer.on('tileerror', () => { failed++ })
-    layer.on('load', () => {
-      if (failed > 0 && loaded === 0 && sourceIndex + 1 < sources.length) {
-        setSourceIndex(sourceIndex + 1)
-        return
-      }
-      setTilesFailed(failed > 0)
-    })
-    layer.addTo(instance)
-    return () => { layer.remove() }
-  }, [streetMap, source, sourceIndex, sources.length, hideMap])
+    return attachVietmapBaseLayer(instance, setTilesFailed)
+  }, [streetMap, hideMap])
 
   useEffect(() => {
     const instance = map.current
@@ -456,7 +414,6 @@ export function TripMap({
           className="tp-ghost-btn"
           onClick={() => {
             setTilesFailed(false)
-            setSourceIndex(0)
             setStreetMap(value => !value)
           }}
         >
@@ -486,7 +443,7 @@ export function TripMap({
 
       {!hideMap && streetMap && tilesFailed && (
         <small className="tp-map-note" role="status">
-          Một số ô nền từ {source.name} chưa tải được. Các điểm có tọa độ vẫn hiển thị.
+          {vietmapFailureHint('Các điểm có tọa độ vẫn hiển thị.')}
         </small>
       )}
       {hidden > 0 && (

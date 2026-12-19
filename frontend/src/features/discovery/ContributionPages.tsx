@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, ApiError, qs } from '../../shared/api'
 import type { HeritageDetail, Page } from '../../shared/types'
 import { Cover, Empty, Feedback, LoadState, ProtectedPhoto, Status } from '../../shared/ui'
+import { vietmapLiveUrl } from '../../shared/vietmapBaseLayer'
 import { useAction, useResource } from '../../shared/hooks'
 import { vnDate } from '../../shared/format'
 import { useSession } from '../accounts/session'
@@ -283,7 +284,7 @@ function ReviewPanel({
     {!supplement && <div className="mod-address">
       <strong>{row.tenLoaiDiSan} · {row.tenTinhThanh}</strong>
       <p>{row.diaChi}</p>
-      <a className="text-link" href={`https://www.openstreetmap.org/?mlat=${row.viDo}&mlon=${row.kinhDo}#map=17/${row.viDo}/${row.kinhDo}`} target="_blank" rel="noreferrer">
+      <a className="text-link" href={vietmapLiveUrl(row.viDo, row.kinhDo, 17)} target="_blank" rel="noreferrer">
         <MapPin size={15} /> {row.viDo}, {row.kinhDo} <ArrowUpRight size={14} />
       </a>
     </div>}

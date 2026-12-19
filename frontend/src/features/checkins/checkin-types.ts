@@ -115,36 +115,6 @@ export type CheckInEligibility = {
   checkInHomNayId?: number | null
 }
 
-export type TileSource = {
-  name: string
-  url: string
-  attribution: string
-}
-
-const OSM: TileSource = {
-  name: 'OpenStreetMap',
-  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-}
-
-const STADIA: TileSource = {
-  name: 'Stadia Maps',
-  url: 'https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png',
-  attribution: '&copy; <a href="https://stadiamaps.com/attribution/">Stadia Maps</a>'
-    + ' &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> ' + OSM.attribution,
-}
-
-export function getMapTileSources(hostname: string): TileSource[] {
-  const sources = ['localhost', '127.0.0.1', '[::1]'].includes(hostname) ? [STADIA, OSM] : [OSM]
-  const url = import.meta.env.VITE_TRIP_MAP_TILE_URL?.trim()
-  if (!url) return sources
-
-  const custom = url.includes('stadiamaps.com/tiles/') ? STADIA
-    : url.includes('tile.openstreetmap.org/') ? OSM
-      : { name: 'nguồn đã cấu hình', attribution: import.meta.env.VITE_TRIP_MAP_TILE_ATTRIBUTION?.trim() ?? '' }
-  return [{ ...custom, url }, ...sources.filter(source => source.url !== url)]
-}
-
 export function hasValidCoords(lat?: number | null, lng?: number | null): boolean {
   return typeof lat === 'number' && typeof lng === 'number'
     && Number.isFinite(lat) && Number.isFinite(lng)

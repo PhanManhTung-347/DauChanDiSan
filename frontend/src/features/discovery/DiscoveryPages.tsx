@@ -11,6 +11,7 @@ import { OptionalQuiz, StoryText, VisitorReviews } from './HeritageReading'
 import { JourneyExperiences } from './JourneyExperiences'
 import { FavoriteButton } from '../favorites/FavoriteButton'
 import { money } from '../../shared/format'
+import { vietmapLiveUrl } from '../../shared/vietmapBaseLayer'
 
 export function HeritagePage() {
   const { slug } = useParams()
@@ -43,7 +44,6 @@ export function HeritagePage() {
   const media = [...(detail.data?.media ?? []), { anhPath: undefined, videoPath: place?.videoPath }]
     .filter(x => !!(x.anhPath ?? x.videoPath) && !(x.anhPath ?? x.videoPath)?.startsWith('demo/'))
   if (!place) return <><PageTitle eyebrow="TƯ LIỆU ĐỊA ĐIỂM" title="Chi tiết di sản" /><LoadState {...detail} retry={detail.reload} /></>
-  const coordinates = `${place.viDo},${place.kinhDo}`
   return <>
     <Link className="back-link" to={backTo}>← Trở về khám phá</Link>
     <div className="detail-hero"><Cover slug={place.slug} path={place.anhBiaPath} alt={place.ten} />
@@ -68,7 +68,7 @@ export function HeritagePage() {
       <dl className="journey-visit-facts"><div><dt>Vé tham khảo</dt><dd>{place.giaVeThamKhao == null ? 'Chưa có giá' : money(place.giaVeThamKhao)}</dd></div>
         {place.thoiLuongPhut != null && <div><dt>Thời gian ghé thăm</dt><dd>{place.thoiLuongPhut} phút</dd></div>}</dl>
       <p><MapPin size={17} /> {place.diaChi}</p>
-      <a className="text-link" href={'https://www.openstreetmap.org/?mlat=' + place.viDo + '&mlon=' + place.kinhDo + '#map=16/' + coordinates.replace(',', '/')} target="_blank" rel="noreferrer">Xem vị trí <ArrowRight size={15} /></a>
+      <a className="text-link" href={vietmapLiveUrl(place.viDo, place.kinhDo, 16)} target="_blank" rel="noreferrer">Xem vị trí <ArrowRight size={15} /></a>
       {!!detail.data?.gioThamQuan.length && <ul>{detail.data.gioThamQuan.map(x => <li key={x.gioThamQuanId}>{x.thuTrongTuan === 7 ? 'Chủ nhật' : 'Thứ ' + (x.thuTrongTuan + 1)} · {x.gioMo.slice(0, 5)}–{x.gioDong.slice(0, 5)}</li>)}</ul>}
       <div className="form-stack">
         <Link className="button primary" to={`/check-in?diSanId=${place.diSanId}`}><Camera size={17} /> Check-in</Link>
